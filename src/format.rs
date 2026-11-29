@@ -213,7 +213,7 @@ pub fn wrap_selection(doc: &mut Document, pre: &str, post: &str) {
 
 /// The checkbox state of a Markdown task line: `- [ ] x` / `- [x] x`.
 /// Returns (index just after the marker, checked) or None.
-fn task_marker(line: &str) -> Option<(usize, bool)> {
+pub fn task_marker(line: &str) -> Option<(usize, bool)> {
     let ind = line.len() - line.trim_start().len();
     let rest = &line[ind..];
     let bullet = rest.chars().next().filter(|c| matches!(c, '-' | '*' | '+'))?;

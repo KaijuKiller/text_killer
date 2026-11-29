@@ -238,6 +238,15 @@ jobs:
           path: dist
       - name: Create the draft
         run: |
-          sed "s/@VERSION@/$V/g" packaging/release_notes.md.in > notes.md
+          # packaging/whats_new.md (if present) replaces the "What's new" placeholder.
+          python3 - <<'PY'
+          import os, pathlib
+          v = os.environ["V"]
+          notes = pathlib.Path("packaging/release_notes.md.in").read_text().replace("@VERSION@", v)
+          new = pathlib.Path("packaging/whats_new.md")
+          if new.exists():
+              notes = notes.replace("- EDIT BEFORE PUBLISHING\n", new.read_text().rstrip("\n") + "\n")
+          pathlib.Path("notes.md").write_text(notes)
+          PY
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
             --title "text_killer $V" --notes-file notes.md dist/*

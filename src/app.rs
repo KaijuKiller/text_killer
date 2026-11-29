@@ -16,7 +16,7 @@ use crate::fileio::{self, Encoding, LineEnding};
 use crate::format::{self, FormatOp};
 use crate::input::{InputResult, LineInput};
 use crate::config::{PageMode, PageScale, PageSize};
-use crate::menu::{Action, Menu, MenuCtx, SubMenu};
+use crate::menu::{Action, ContextMenu, Menu, MenuCtx, SubMenu};
 use crate::syntax::{self, LANGUAGES};
 use crate::theme::{Theme, THEMES};
 
@@ -55,6 +55,7 @@ pub struct Confirm {
 
 pub enum Overlay {
     Menu(Menu),
+    Context(ContextMenu),
     Browser(FileBrowser),
     Confirm(Confirm),
     Help { scroll: usize },
@@ -741,6 +742,11 @@ impl App {
                 self.prompt(&format!("/notesearch {q}"), false);
             }
             Action::FollowLink => self.follow_link(),
+            Action::OpenSelectedNote => {
+                // The same as Enter in the tree (a folder opens its page).
+                self.focus = Focus::Sidebar;
+                self.handle_notes_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            }
             Action::NotesFolder => {
                 let root = self.notes_root().display().to_string();
                 self.prompt(&format!("/notes {root}"), false);
@@ -1123,6 +1129,31 @@ impl App {
                     self.overlay = Some(Overlay::Menu(m));
                 }
             }
+            Overlay::Context(mut c) => match key.code {
+                KeyCode::Up | KeyCode::Char('k') | KeyCode::BackTab => {
+                    c.move_sel(-1);
+                    self.overlay = Some(Overlay::Context(c));
+                }
+                KeyCode::Down | KeyCode::Char('j') | KeyCode::Tab => {
+                    c.move_sel(1);
+                    self.overlay = Some(Overlay::Context(c));
+                }
+                KeyCode::Home => {
+                    c.sel = 0;
+                    self.overlay = Some(Overlay::Context(c));
+                }
+                KeyCode::End => {
+                    c.sel = c.items.len().saturating_sub(1);
+                    self.overlay = Some(Overlay::Context(c));
+                }
+                KeyCode::Enter | KeyCode::Char(' ') | KeyCode::Right => {
+                    if let Some(a) = c.items.get(c.sel).map(|i| i.action) {
+                        self.run(a);
+                    }
+                }
+                KeyCode::Esc | KeyCode::Left => {}
+                _ => self.overlay = Some(Overlay::Context(c)),
+            },
             Overlay::Browser(mut b) => match b.handle_key(key) {
                 BrowserAction::None => self.overlay = Some(Overlay::Browser(b)),
                 BrowserAction::Close => {}
@@ -1507,6 +1538,27 @@ impl App {
                         self.overlay = Some(Overlay::Menu(menu));
                     }
                 }
+                Overlay::Context(mut c) => match m.kind {
+                    MouseEventKind::Down(MouseButton::Left) if inside(list) => match c.items.get(row) {
+                        Some(it) => {
+                            let a = it.action;
+                            self.run(a);
+                        }
+                        None => self.overlay = Some(Overlay::Context(c)),
+                    },
+                    MouseEventKind::ScrollUp => {
+                        c.move_sel(-1);
+                        self.overlay = Some(Overlay::Context(c));
+                    }
+                    MouseEventKind::ScrollDown => {
+                        c.move_sel(1);
+                        self.overlay = Some(Overlay::Context(c));
+                    }
+                    // A click elsewhere closes it; a right-click elsewhere reopens it there.
+                    MouseEventKind::Down(MouseButton::Right) => self.context_menu(x, y),
+                    MouseEventKind::Down(_) => {}
+                    _ => self.overlay = Some(Overlay::Context(c)),
+                },
                 // A click anywhere closes the help / log viewers.
                 Overlay::Help { .. } | Overlay::Log { .. } if matches!(m.kind, MouseEventKind::Down(_)) => {}
                 Overlay::Help { scroll } => {
@@ -1553,6 +1605,7 @@ impl App {
                     self.focus = Focus::Command;
                 }
             }
+            MouseEventKind::Down(MouseButton::Right) => self.context_menu(x, y),
             MouseEventKind::Drag(MouseButton::Left) if self.dragging => {
                 let p = self.screen_to_pos(x, y);
                 self.follow_cursor = true;
@@ -1586,6 +1639,46 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// Opens the right-click menu for whatever is under (x, y).
+    fn context_menu(&mut self, x: u16, y: u16) {
+        let inside = |r: Rect| x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+        let items = if inside(self.layout.sidebar) {
+            let row = self.layout.sidebar_rows.iter().find(|(r, _)| *r == y).map(|&(_, i)| i);
+            if self.settings.notes_sidebar {
+                if let (Some(i), Some(nb)) = (row, self.notes.as_mut()) {
+                    nb.sel = i;
+                }
+                self.focus = Focus::Sidebar;
+                crate::menu::notes_context(row.is_some())
+            } else {
+                match row {
+                    Some(i) => {
+                        self.switch_to(i);
+                        crate::menu::window_context()
+                    }
+                    None => return,
+                }
+            }
+        } else if inside(self.layout.editor) {
+            self.focus = Focus::Editor;
+            self.follow_cursor = true;
+            let p = self.screen_to_pos(x, y);
+            let d = self.doc_mut();
+            // Keep the selection when clicking inside it; otherwise move there.
+            if !d.selection().is_some_and(|(s, e)| p >= s && p < e) {
+                d.move_to(p, false);
+            }
+            let line = &d.lines[d.cursor.line];
+            let link = crate::notes::link_at(line, d.cursor.col).is_some();
+            let task = format::task_marker(line).is_some();
+            crate::menu::editor_context(link, task, d.selection().is_some())
+        } else {
+            return;
+        };
+        self.dragging = false;
+        self.overlay = Some(Overlay::Context(ContextMenu::new(items, x, y)));
     }
 
     // ------------------------------------------------------------------
@@ -2005,6 +2098,41 @@ mod tests {
         assert_eq!(app.hit_to_pos(15, 7), Some(Pos::new(0, 15)));
         // Below all rows (dragging): nearest row.
         assert_eq!(app.hit_to_pos(10, 30), Some(Pos::new(0, 12)));
+    }
+
+    #[test]
+    fn right_click_menu() {
+        use ratatui::backend::TestBackend;
+        let mut app = App::new(&[]);
+        app.doc_mut().insert_text("alpha beta gamma");
+        let mut term = ratatui::Terminal::new(TestBackend::new(100, 20)).unwrap();
+        let mut draw = |app: &mut App| term.draw(|f| crate::ui::draw(f, app)).map(|_| ()).unwrap();
+        draw(&mut app);
+        let click = |kind, x, y| MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE };
+        // Select "beta", then right-click inside it: the selection is kept.
+        let d = app.doc_mut();
+        d.move_to(Pos::new(0, 6), false);
+        d.move_to(Pos::new(0, 10), true);
+        let ed = app.layout.editor;
+        let (x, y) = (app.layout.text_x + 7, ed.y);
+        assert_eq!(app.screen_to_pos(x, y), Pos::new(0, 7));
+        app.handle_mouse(click(MouseEventKind::Down(MouseButton::Right), x, y));
+        let Some(Overlay::Context(c)) = &app.overlay else { panic!("no context menu") };
+        let labels: Vec<&str> = c.items.iter().map(|i| i.label.as_str()).collect();
+        assert_eq!(&labels[..3], ["Cut", "Copy", "Paste"]);
+        assert_eq!(app.doc().selected_text().as_deref(), Some("beta"));
+        // The release of the right button leaves the menu open; clicking "Copy" runs it.
+        app.handle_mouse(click(MouseEventKind::Up(MouseButton::Right), x, y));
+        draw(&mut app);
+        let list = app.layout.popup_list;
+        app.handle_mouse(click(MouseEventKind::Down(MouseButton::Left), list.x + 1, list.y + 1));
+        assert!(app.overlay.is_none());
+        assert_eq!(app.clipboard.text, "beta");
+        // Right-click outside the selection moves the cursor; Esc closes.
+        app.handle_mouse(click(MouseEventKind::Down(MouseButton::Right), app.layout.text_x + 1, y));
+        assert_eq!((app.doc().cursor, app.doc().selection()), (Pos::new(0, 1), None));
+        app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert!(app.overlay.is_none());
     }
 
     #[test]

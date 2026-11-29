@@ -1,0 +1,11 @@
+- **Notes mode** (Alt+N): the sidebar becomes a notebook of nested notes (Story › Characters › Character 1). Every note is a plain Markdown file and every branch a folder (`~/Documents/Notes` by default), so other Markdown note apps can open the same notebook.
+  - Create, rename, move, delete (to a `.trash` folder) and search notes from the tree, the Options › Notes menu, the mouse or `/note` commands.
+  - `[[Links]]` between notes: Alt+O follows one, creating the note if it doesn't exist yet. Renaming a note updates every link to it.
+  - Checkboxes: Alt+X ticks or unticks `- [ ]` tasks; finished tasks are dimmed.
+- **Right-click menu** with cut, copy, paste, select all, find, undo and redo, plus actions for links, checkboxes, tabs and notes where they apply.
+- **Alt+P** switches between the continuous view and pages that fill the window.
+- The **continuous view is the default** again; page view is one key away (Alt+P) or in Options › View.
+- "Remember page view, layout & notes" also keeps the notebook folder and its open branches.
+- Fixed: closing the last tab in the window list while it was active crashed the program.
+- Windows: file paths no longer show a `\\?\` prefix.
+- Built with Rust 1.100.1 and the latest dependency patch releases.

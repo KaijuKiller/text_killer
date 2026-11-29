@@ -41,6 +41,7 @@ SEARCH
 
 VIEW
   F4 line numbers  F5 window list  F7 whitespace  F8 next theme  F9 mouse
+  Right-click: menu with cut, copy, paste… (text, window list, notes tree)
   Options › View › Theme picks a theme (Crimson is the default)
 
 PAGE VIEW (off by default; Alt-P switches between the continuous view and
@@ -159,6 +160,39 @@ pub fn render(f: &mut Frame, app: &mut App, area: Rect) {
                 .map(|(i, it)| {
                     let style = if i == sel { t.popup_selected } else { t.popup };
                     let hint_style = if i == sel { t.popup_selected } else { t.popup_dim };
+                    let label = truncate(&it.label, iw.saturating_sub(str_width(it.hint) + 3));
+                    let gap = iw.saturating_sub(str_width(&label) + str_width(it.hint) + 2);
+                    Line::from(vec![
+                        Span::styled(format!(" {label}"), style),
+                        Span::styled(" ".repeat(gap), style),
+                        Span::styled(format!("{} ", it.hint), hint_style),
+                    ])
+                })
+                .collect();
+            f.render_widget(Paragraph::new(lines), inner);
+            list_rect = inner;
+        }
+        Some(Overlay::Context(c)) => {
+            let w = c.items.iter().map(|i| str_width(&i.label) + str_width(i.hint) + 5).max().unwrap_or(10) as u16;
+            let w = w.min(area.width);
+            let h = (c.items.len() as u16 + 2).min(area.height);
+            // Open at the pointer, flipping left / up when it would not fit.
+            let x = if c.x + w <= area.right() { c.x } else { c.x.saturating_sub(w).max(area.x) };
+            let y = if c.y + 1 + h <= area.bottom() { c.y + 1 } else { c.y.saturating_sub(h).max(area.y) };
+            let rect = Rect::new(x, y, w, h);
+            f.render_widget(Clear, rect);
+            let block = Block::bordered().border_type(BorderType::Rounded).border_style(t.popup_border).style(t.popup);
+            let inner = block.inner(rect);
+            f.render_widget(block, rect);
+            let iw = inner.width as usize;
+            let lines: Vec<Line> = c
+                .items
+                .iter()
+                .enumerate()
+                .take(inner.height as usize)
+                .map(|(i, it)| {
+                    let style = if i == c.sel { t.popup_selected } else { t.popup };
+                    let hint_style = if i == c.sel { t.popup_selected } else { t.popup_dim };
                     let label = truncate(&it.label, iw.saturating_sub(str_width(it.hint) + 3));
                     let gap = iw.saturating_sub(str_width(&label) + str_width(it.hint) + 2);
                     Line::from(vec![

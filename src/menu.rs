@@ -94,6 +94,7 @@ pub enum Action {
     SearchNotes,
     FollowLink,
     NotesFolder,
+    OpenSelectedNote,
     MessageLog,
     Help,
     Submenu(SubMenu),
@@ -338,6 +339,90 @@ pub fn items(s: SubMenu, ctx: MenuCtx) -> Vec<MenuItem> {
             .map(|&n| item(format!("{}{n} columns", mark(n as usize == ctx.tab_width)), "", A::TabWidth(n)))
             .collect(),
     }
+}
+
+/// A right-click menu shown at the mouse pointer.
+pub struct ContextMenu {
+    pub items: Vec<MenuItem>,
+    pub sel: usize,
+    /// Screen cell that was clicked; the menu opens there.
+    pub x: u16,
+    pub y: u16,
+}
+
+impl ContextMenu {
+    pub fn new(items: Vec<MenuItem>, x: u16, y: u16) -> Self {
+        Self { items, sel: 0, x, y }
+    }
+
+    pub fn move_sel(&mut self, delta: isize) {
+        let n = self.items.len() as isize;
+        if n > 0 {
+            self.sel = (self.sel as isize + delta).rem_euclid(n) as usize;
+        }
+    }
+}
+
+/// Items of the right-click menu over the text. `link` / `task`: whether the
+/// click was on a note link / a checkbox line; `selection`: text is selected.
+pub fn editor_context(link: bool, task: bool, selection: bool) -> Vec<MenuItem> {
+    use Action as A;
+    let mut v = Vec::new();
+    if link {
+        v.push(item("Open link", "M-o", A::FollowLink));
+    }
+    if task {
+        v.push(item("Tick / untick checkbox", "M-x", A::Format(FormatOp::ToggleTask)));
+    }
+    v.push(item(if selection { "Cut" } else { "Cut line" }, "^X", A::Cut));
+    if selection {
+        v.push(item("Copy", "^C", A::Copy));
+    }
+    v.push(item("Paste", "^V", A::Paste));
+    v.push(item("Select all", "^A", A::SelectAll));
+    if selection {
+        v.push(item("Bold", "^B", A::Format(FormatOp::Bold)));
+        v.push(item("Italic", "^T", A::Format(FormatOp::Italic)));
+        v.push(item("Find selection", "^F", A::Find));
+    } else {
+        v.push(item("Find...", "^F", A::Find));
+    }
+    v.push(item("Undo", "^Z", A::Undo));
+    v.push(item("Redo", "^Y", A::Redo));
+    v
+}
+
+/// Items of the right-click menu over the window list (for the clicked tab).
+pub fn window_context() -> Vec<MenuItem> {
+    use Action as A;
+    vec![
+        item("Save", "^S", A::Save),
+        item("Save as...", "F12", A::SaveAs),
+        item("Reload from disk", "", A::Reload),
+        item("Close", "^W", A::Close),
+        item("New document", "^N", A::New),
+        item("Open...", "^O", A::Open),
+    ]
+}
+
+/// Items of the right-click menu over the notes tree (for the clicked row;
+/// `on_row` is false below the last row).
+pub fn notes_context(on_row: bool) -> Vec<MenuItem> {
+    use Action as A;
+    let mut v = Vec::new();
+    if on_row {
+        v.push(item("Open", "⏎", A::OpenSelectedNote));
+    }
+    v.push(item("New note here...", "n", A::NewNote));
+    v.push(item("New folder here...", "f", A::NewNoteFolder));
+    if on_row {
+        v.push(item("Rename...", "r", A::RenameNote));
+        v.push(item("Move to folder...", "m", A::MoveNote));
+        v.push(item("Delete (to .trash)", "d", A::DeleteNote));
+    }
+    v.push(item("Search notes...", "/", A::SearchNotes));
+    v.push(item("Show open documents", "w", A::ToggleNotes));
+    v
 }
 
 /// Navigable menu state with a submenu stack.

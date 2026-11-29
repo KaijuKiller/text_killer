@@ -36,6 +36,7 @@ cargo build --release
 * **Page view** (optional; the continuous view is the default): documents laid out as US Letter pages (65×54 characters) side by side, as many as fit (Auto, up to 12) or a fixed number. Pages can be shown at actual size or stretched to fill the window (Page scaling). A4, Legal, A5, Wide and custom sizes. The continuous view can optionally soft-wrap long lines. **Alt+P** switches between the continuous view and pages that fill the window.
 * **Page breaks** (Alt+Enter) that become real page breaks in .odt, .docx and .rtf.
 * **Saved settings**: optionally remember the theme and/or the page view, layout and notebook across sessions (Options › Settings).
+* **Right-click menu** with cut, copy, paste, select all, find, undo and redo (plus link, checkbox, tab and note actions where they apply).
 * Left sidebar lists open documents like an IRC client's channel list (F6 to focus, Alt-1..9 to jump).
 * Options menu (F2 / Ctrl-P) for File, Edit, Format, Lines, View (Theme, Page view, Page size), Document, Notes and Settings.
 * 11 colour themes: **Crimson** (red & black, the default), Midnight, Matrix, Amber, Ocean, Frost, Solar, Irssi, WeeChat, Classic and Paper.
