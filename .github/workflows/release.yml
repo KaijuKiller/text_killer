@@ -238,6 +238,11 @@ jobs:
           path: dist
       - name: Create the draft
         run: |
+          # A release made by hand on the website already exists: leave it alone.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::notice::Release $GITHUB_REF_NAME already exists; not creating a draft"
+            exit 0
+          fi
           # packaging/whats_new.md (if present) replaces the "What's new" placeholder.
           python3 - <<'PY'
           import os, pathlib
