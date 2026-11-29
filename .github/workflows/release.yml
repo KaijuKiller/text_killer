@@ -192,6 +192,13 @@ jobs:
           dpkg -L text-killer | grep -q man1/text_killer.1
           sudo apt-get remove -y -qq text-killer
           test ! -e /usr/bin/text_killer
+          # Installing over a hand-installed copy warns about it.
+          printf '#!/bin/sh\necho old\n' | sudo tee /usr/local/bin/text_killer > /dev/null
+          sudo chmod +x /usr/local/bin/text_killer
+          sudo apt-get install -y -qq "./text-killer_${V}_${{ matrix.deb }}.deb" 2>&1 | tee install.log
+          grep -q 'sudo rm "/usr/local/bin/text_killer"' install.log
+          sudo apt-get remove -y -qq text-killer
+          sudo rm /usr/local/bin/text_killer
       - name: .rpm (Fedora)
         run: |
           docker run --rm -v "$PWD:/p" -w /p -e V fedora:latest sh -euc '

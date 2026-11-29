@@ -33,6 +33,10 @@ install -Dm644 %{SOURCE3} %{buildroot}%{_docdir}/%{name}/MANUAL.txt
 install -Dm644 %{SOURCE4} %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
 install -Dm644 %{SOURCE5} %{buildroot}%{_datadir}/licenses/%{name}/THIRD-PARTY-LICENSES.txt
 
+%post
+@STALE_CHECK@
+tk_stale_copy_check
+
 %files
 %{_bindir}/text_killer
 %{_mandir}/man1/text_killer.1*

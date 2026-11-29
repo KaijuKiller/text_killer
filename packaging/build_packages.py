@@ -7,7 +7,8 @@ Run from the project root after cross-compiling (see packaging/README.txt):
 
 Output goes to dist/<version>/:
   portable:   linux (x86_64, arm64) .tar.gz, windows .zip, macos .zip (x2)
-  installers: .deb, .rpm, Arch .pkg.tar.zst (+PKGBUILD), Windows setup .exe
+  installers: .deb, .rpm, Arch .pkg.tar.zst (+PKGBUILD, text_killer.install),
+              Windows setup .exe
               (also zipped),
               macOS installer .zip (install.command + build-pkg.sh)
 """
@@ -30,6 +31,9 @@ VERSION = re.search(r'^version = "([^"]+)"', (ROOT / "Cargo.toml").read_text(), 
 OUT = ROOT / "dist" / VERSION
 TARGET = ROOT / "target"
 NOTICES = "THIRD-PARTY-LICENSES.txt"
+# Shell function run when a package is installed: warns about hand-installed
+# copies that would run instead of the packaged one.
+STALE_CHECK = (PKG / "linux/stale-copy-check.sh").read_text()
 
 BINARIES = {
     "linux-x86_64": TARGET / "x86_64-unknown-linux-musl/release/text_killer",
@@ -241,6 +245,8 @@ def build_deb(work: Path):
             f"Maintainer: kaiju_killer <text_killer@localhost>\nInstalled-Size: {size_kb}\n"
             f"Section: editors\nPriority: optional\nDescription: {SUMMARY}\n{long_desc}\n",
         )
+        write(root / "DEBIAN/postinst", "#!/bin/sh\nset -e\n" + STALE_CHECK +
+              'case "$1" in\n  configure) tk_stale_copy_check ;;\nesac\nexit 0\n', 0o755)
         for p in root.rglob("*"):
             if p.is_dir():
                 p.chmod(0o755)
@@ -259,7 +265,7 @@ def build_rpm(work: Path):
         copy(ROOT / "LICENSE", src / "LICENSE")
         copy(ROOT / NOTICES, src / NOTICES)
         spec = top / "SPECS/text_killer.spec"
-        write(spec, sub((PKG / "rpm/text_killer.spec.in").read_text()))
+        write(spec, sub((PKG / "rpm/text_killer.spec.in").read_text()).replace("@STALE_CHECK@", STALE_CHECK.rstrip()))
         run(["rpmbuild", "-bb", "--quiet", "--target", f"{arch}-linux", "--define", f"_topdir {top}",
              "--define", "_build_id_links none", spec])
         built = next((top / "RPMS").rglob("*.rpm"))
@@ -279,6 +285,11 @@ def build_arch(work: Path):
     pkgbuild = pkgbuild.replace("@SHA_X86_64@", sha256(tarballs["x86_64"])).replace("@SHA_ARM64@", sha256(tarballs["arm64"]))
     write(d / "PKGBUILD", pkgbuild)
     write(OUT / "PKGBUILD", pkgbuild)
+    # pacman runs this on install and upgrade (PKGBUILD: install=...). It is
+    # published next to PKGBUILD, which needs it to build the package.
+    install = STALE_CHECK + "\npost_install() {\n  tk_stale_copy_check\n}\n\npost_upgrade() {\n  tk_stale_copy_check\n}\n"
+    write(d / "text_killer.install", install)
+    write(OUT / "text_killer.install", install)
     for t in tarballs.values():
         shutil.copyfile(t, d / t.name)
     # makepkg refuses to run as root. As root (e.g. in a container), use the

@@ -10,6 +10,7 @@ license=('MIT')
 provides=('text_killer')
 conflicts=('text_killer')
 options=('!strip' '!debug')
+install=text_killer.install
 source_x86_64=("text_killer-${pkgver}-linux-x86_64.tar.gz")
 source_aarch64=("text_killer-${pkgver}-linux-arm64.tar.gz")
 sha256sums_x86_64=('@SHA_X86_64@')

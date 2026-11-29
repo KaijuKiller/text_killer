@@ -37,6 +37,15 @@ $sudo install -m 644 "$here/text_killer.1" "$man"
 $sudo install -m 644 "$here/text_killer.desktop" "$desktop"
 $sudo install -m 644 "$here/MANUAL.txt" "$here/LICENSE" "$here/THIRD-PARTY-LICENSES.txt" "$doc/"
 echo "text_killer installed to $bin"
+# A copy from a .deb/.rpm/Arch package lives in /usr/bin. This one comes
+# first on PATH, so it would hide (and outlive) updates of the package.
+if [ -f /usr/bin/text_killer ] && [ "$prefix" != /usr ]; then
+  echo "Note: text_killer is also installed by your package manager (/usr/bin/text_killer)."
+  echo "  This copy in $prefix/bin runs instead of it, so package updates would not"
+  echo "  take effect. Keep only one: remove this copy with"
+  echo "    $0 --uninstall$( [ "$mode" = user ] && echo ' --user')"
+  echo "  or remove the package with your package manager."
+fi
 case ":$PATH:" in
   *":$prefix/bin:"*) ;;
   *) echo "Note: $prefix/bin is not on your PATH. Add it, e.g.:"
