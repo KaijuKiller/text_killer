@@ -1,6 +1,6 @@
 ==============================================================================
                               TEXT_KILLER MANUAL
-                                 Version 1.4.0
+                                 Version 1.4.1
           A terminal text editor with an IRC-inspired interface
               Created by kaiju_killer, written by Claude (Anthropic)
 ==============================================================================
@@ -95,7 +95,7 @@ form (a folder you can run from anywhere; nothing installed). Pick ONE file.
 WHICH FILE?
   System                        Installable                    Portable
   ----------------------------  -----------------------------  -----------------------------
-  Windows 10/11 (64-bit)        ...-windows-x86_64-setup.exe   ...-windows-x86_64.zip
+  Windows 10/11 (64-bit)        ...-windows-x86_64-setup.zip   ...-windows-x86_64.zip
   macOS (Apple Silicon/Intel)   ...-macos-installer.zip        ...-macos-apple-silicon.zip
                                                                ...-macos-intel.zip
   Debian, Ubuntu, Mint          text-killer_..._amd64.deb      ...-linux-x86_64.tar.gz
@@ -110,7 +110,8 @@ WHICH FILE?
   on any 64-bit distribution.
 
 WINDOWS
-  Installer: double-click text_killer-<version>-windows-x86_64-setup.exe.
+  Installer: unzip text_killer-<version>-windows-x86_64-setup.zip and
+  double-click the text_killer-<version>-windows-x86_64-setup.exe inside.
   * If SmartScreen says "Windows protected your PC", choose More info >
     Run anyway (the installer is not code-signed).
   * It installs for your user only (no administrator rights) into

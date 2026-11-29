@@ -1,5 +1,5 @@
 ==============================================================================
-THIRD-PARTY SOFTWARE NOTICES for text_killer 1.4.0
+THIRD-PARTY SOFTWARE NOTICES for text_killer 1.4.1
 ==============================================================================
 
 text_killer itself is Copyright (c) 2026 kaiju_killer and is licensed under

@@ -98,7 +98,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $dir = "$env:LOCALAPPDATA\Programs\text_killer"
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\text_killer'
-          Start-Process ".\text_killer-$env:V-windows-x86_64-setup.exe" -ArgumentList '/S' -Wait
+          Expand-Archive "text_killer-$env:V-windows-x86_64-setup.zip" setup
+          Start-Process ".\setup\text_killer-$env:V-windows-x86_64-setup.exe" -ArgumentList '/S' -Wait
           foreach ($f in 'text_killer.exe','MANUAL.txt','LICENSE.txt','THIRD-PARTY-LICENSES.txt','uninstall.exe') {
             if (-not (Test-Path "$dir\$f")) { throw "missing after install: $f" }
           }

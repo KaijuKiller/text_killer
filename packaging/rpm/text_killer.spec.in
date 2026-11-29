@@ -46,6 +46,12 @@ tk_stale_copy_check
 %license %{_datadir}/licenses/%{name}/THIRD-PARTY-LICENSES.txt
 
 %changelog
+* Sun Nov 29 2026 kaiju_killer <text_killer@localhost> - 1.4.1-1
+- Notes get their own sidebar section below the open documents; Alt+N
+  jumps to it and back; folders start collapsed
+- Installing warns about older copies installed by hand that would run
+  instead of the package; the Windows installer ships zipped
+
 * Sun Nov 29 2026 kaiju_killer <text_killer@localhost> - 1.4.0-1
 - Notes mode: a notebook of nested Markdown notes in the sidebar, with
   [[links]], search, checkboxes and a .trash folder

@@ -1,6 +1,6 @@
 [package]
 name = "text_killer"
-version = "1.4.0"
+version = "1.4.1"
 authors = ["kaiju_killer"]
 edition = "2021"
 description = "A terminal text editor with an IRC-inspired interface"

@@ -1,11 +1,8 @@
-- **Notes mode** (Alt+N): the sidebar becomes a notebook of nested notes (Story › Characters › Character 1). Every note is a plain Markdown file and every branch a folder (`~/Documents/Notes` by default), so other Markdown note apps can open the same notebook.
-  - Create, rename, move, delete (to a `.trash` folder) and search notes from the tree, the Options › Notes menu, the mouse or `/note` commands.
-  - `[[Links]]` between notes: Alt+O follows one, creating the note if it doesn't exist yet. Renaming a note updates every link to it.
-  - Checkboxes: Alt+X ticks or unticks `- [ ]` tasks; finished tasks are dimmed.
-- **Right-click menu** with cut, copy, paste, select all, find, undo and redo, plus actions for links, checkboxes, tabs and notes where they apply.
-- **Alt+P** switches between the continuous view and pages that fill the window.
-- The **continuous view is the default** again; page view is one key away (Alt+P) or in Options › View.
-- "Remember page view, layout & notes" also keeps the notebook folder and its open branches.
-- Fixed: closing the last tab in the window list while it was active crashed the program.
-- Windows: file paths no longer show a `\\?\` prefix.
-- Built with Rust 1.100.1 and the latest dependency patch releases.
+- **Notes have their own section in the sidebar**, below the open documents, instead of replacing them. Both are always visible, so notes stay separate from your writing:
+  - **Alt+N** jumps to the notes section and back to the text; **F6** jumps to the open documents.
+  - A note you open joins the open documents as an ordinary tab.
+  - Every folder starts collapsed.
+  - Until you open a notebook the section is just a heading, and no folder is created until you use it. It can be hidden in Options › Notes.
+- **Installing warns about older copies installed by hand.** A copy installed earlier with the tarball's `install.sh` (in `/usr/local/bin` or `~/.local/bin`) runs instead of the packaged one, so updates seemed to have no effect. The `.deb`, `.rpm` and Arch packages now name any such copy and the command to remove it; `install.sh` warns the other way round.
+- The Arch package's `PKGBUILD` now comes with a small `text_killer.install` file; keep the two together to build it yourself.
+- The Windows installer now comes only as `…-setup.zip`: unzip it and run the setup program inside.

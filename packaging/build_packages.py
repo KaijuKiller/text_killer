@@ -8,8 +8,7 @@ Run from the project root after cross-compiling (see packaging/README.txt):
 Output goes to dist/<version>/:
   portable:   linux (x86_64, arm64) .tar.gz, windows .zip, macos .zip (x2)
   installers: .deb, .rpm, Arch .pkg.tar.zst (+PKGBUILD, text_killer.install),
-              Windows setup .exe
-              (also zipped),
+              Windows setup .exe (in a .zip),
               macOS installer .zip (install.command + build-pkg.sh)
 """
 
@@ -125,7 +124,7 @@ INSTALL_WINDOWS = """text_killer @VERSION@ for Windows (64-bit) - portable
 ====================================================
 This is the portable version: nothing is installed. For a normal
 installation (Start-menu entry, added to PATH, uninstall from Settings >
-Apps) use text_killer-@VERSION@-windows-x86_64-setup.exe instead.
+Apps) use text_killer-@VERSION@-windows-x86_64-setup.zip instead.
 
 text_killer is a terminal program; it works best inside Windows Terminal
 (built into Windows 11, free in the Microsoft Store for Windows 10).
@@ -329,10 +328,11 @@ def build_windows_installer(work: Path):
     write(d / "MANUAL.txt", (ROOT / "MANUAL.txt").read_text().replace("\n", "\r\n"))
     write(d / "LICENSE.txt", (ROOT / "LICENSE").read_text().replace("\n", "\r\n"))
     write(d / NOTICES, (ROOT / NOTICES).read_text().replace("\n", "\r\n"))
-    out = OUT / f"text_killer-{VERSION}-windows-x86_64-setup.exe"
+    # Built in the work folder and shipped only zipped: browsers and mail
+    # filters often block direct .exe downloads.
+    out = work / f"text_killer-{VERSION}-windows-x86_64-setup.exe"
     run(["makensis", "-V2", f"-DVERSION={VERSION}", f"-DSRCDIR={d}", f"-DOUTFILE={out}", PKG / "windows/installer.nsi"])
-    # Some browsers and mail filters block direct .exe downloads; also ship it zipped.
-    with zipfile.ZipFile(out.with_suffix(".zip"), "w", zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(OUT / out.with_suffix(".zip").name, "w", zipfile.ZIP_DEFLATED) as zf:
         info = zipfile.ZipInfo(out.name)
         info.external_attr = 0o100755 << 16
         info.compress_type = zipfile.ZIP_DEFLATED
