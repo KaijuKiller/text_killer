@@ -297,9 +297,16 @@ def build_arch(work: Path):
         cmd = f"cd {d} && PACKAGER='kaiju_killer <text_killer@localhost>' makepkg --config makepkg-{carch}.conf -f --nodeps --noconfirm"
         if as_root:
             shutil.chown(d / f"makepkg-{carch}.conf", "builder", "builder")
-            run(["su", "builder", "-c", cmd], stdout=subprocess.DEVNULL)
+            argv = ["su", "builder", "-c", cmd]
         else:
-            run(["sh", "-c", cmd], stdout=subprocess.DEVNULL)
+            argv = ["sh", "-c", cmd]
+        print("  $", " ".join(argv))
+        # Quiet on success; on failure show everything makepkg printed, since
+        # its stage messages (on stdout) say where it stopped.
+        r = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if r.returncode != 0:
+            print(r.stdout)
+            sys.exit(f"makepkg failed for {carch} (exit status {r.returncode})")
     for p in d.glob("*.pkg.tar.zst"):
         shutil.copyfile(p, OUT / p.name)
 
