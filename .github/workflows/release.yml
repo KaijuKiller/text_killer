@@ -46,8 +46,12 @@ jobs:
 
       - name: Install packaging tools
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends nsis rpm makepkg libarchive-tools zstd fakeroot
+          # Retry downloads: a mirror hiccup should not fail the release.
+          sudo apt-get update -qq -o Acquire::Retries=5
+          # makepkg needs the pacman program at start-up, but Ubuntu's makepkg
+          # package does not depend on it (it is in pacman-package-manager).
+          sudo apt-get install -y -qq -o Acquire::Retries=5 --no-install-recommends \
+            nsis rpm makepkg pacman-package-manager libarchive-tools zstd fakeroot
           python3 -m pip install --user --break-system-packages ziglang==0.17.1
 
       - name: Install Rust toolchain
