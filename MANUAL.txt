@@ -23,7 +23,7 @@ CONTENTS
   13. The File Browser (Open and Save As)
   14. Saving, Closing and Quitting
   15. The Command Line and Slash Commands
-  16. The Window List (Sidebar)
+  16. The Sidebar: Window List and Notes
   17. Mouse Support
   18. Themes, Page View, Saved Settings and View Options
   19. File Formats, Documents, Encodings and Line Endings
@@ -574,6 +574,10 @@ TEXT STYLES
         /tag span class="note"
         /tag a href="https://example.com"
 
+CHECKBOXES (Alt+X)
+  Markdown task lists: "- [ ] task" becomes "- [x] task" and back. A plain
+  list item or line gets a checkbox added. Works on every selected line.
+
 HEADINGS (Alt+H)
   Markdown / plain text: each press adds one "#" to the start of the line
   ("# Title" -> "## Title" ... up to six), and a seventh press removes it.
@@ -711,9 +715,13 @@ MENU CONTENTS (shortcut shown on the right in the program)
     Encoding       > UTF-8, UTF-8 with BOM, UTF-16 LE, UTF-16 BE, Latin-1
     Tab width      > 2, 3, 4 or 8 columns
     Toggle tabs/spaces
+  Notes (section 16)
+    [x] Show notes in the sidebar (Alt+N), New note, New folder, Rename,
+    Move to folder, Delete (to .trash), Search notes, Follow link under
+    cursor (Alt+O), Toggle checkbox (Alt+X), Choose notebook folder
   Settings
     [ ] Remember theme across sessions
-    [ ] Remember page view & layout across sessions
+    [ ] Remember page view, layout & notes across sessions
     Reset settings to defaults
     Show settings file location
   Message log
@@ -975,9 +983,14 @@ COMMAND REFERENCE
     /json [min]           Pretty-print (or minify) JSON
     /me <text>            Insert "* text" at the cursor (an IRC joke)
 
+  Notes (section 16)
+    /notes, /note, /notefolder, /noterename, /notemove, /notedel,
+    /notesearch           See "Note commands" in section 16
+
   Pages and settings
     /pages <mode>         Page view: off (original view), auto, or a fixed
-                          number of pages from 1 to 12. Alias: /pageview
+                          number of pages from 1 to 12; toggle does what
+                          Alt+P does. Alias: /pageview
     /pagescale <scale>    actual (true page size) or fill (stretch pages to
                           fill the window). Alias: /scale
     /pagesize <size>      letter, a4, legal, a5, wide, or <cols>x<lines>
@@ -996,8 +1009,13 @@ COMMAND REFERENCE
 
 
 ==============================================================================
-16. THE WINDOW LIST (SIDEBAR)
+16. THE SIDEBAR: WINDOW LIST AND NOTES
 ==============================================================================
+
+The sidebar shows either the list of open documents (the window list,
+described first) or your notebook (notes mode, described after it).
+Alt+N switches between them.
+
 
 The sidebar on the left lists open documents, IRC-style:
 
@@ -1026,6 +1044,139 @@ MOUSE
 SHOWING AND HIDING
   F5 hides or shows the sidebar. It also hides itself automatically when the
   terminal is narrower than 50 columns (section 22).
+
+NOTES MODE
+  Notes mode turns the sidebar into a notebook: a tree of notes that you
+  can nest as deeply as you like, for example
+
+     ▾ Story
+       ▾ Characters
+         · Character 1
+         · Character 2
+       ▸ Places
+     · Ideas
+
+  Press Alt+N (or Options > Notes > Show notes in the sidebar, or /notes) to
+  show it; Alt+N again moves between the tree and the text, and pressing it
+  while the tree has focus goes back to the window list. The sidebar is a
+  little wider in notes mode so nested names fit.
+
+  HOW NOTES ARE STORED
+  Every note is an ordinary Markdown (.md) file and every branch is a
+  folder, so there is no database and nothing proprietary:
+
+     Notes/
+       Story/
+         Story.md            the "Story" branch's own page
+         Characters/
+           Character 1.md
+           Character 2.md
+       Ideas.md
+
+  A note named after its folder (Story/Story.md) is that folder's page: it
+  is not listed separately, and pressing Enter on the folder opens it
+  (creating it with a "# Story" title if it does not exist yet). So a branch
+  can hold its own text as well as notes beneath it.
+
+  The notebook can be backed up, synced or put under version control like
+  any folder, and other Markdown note apps (Obsidian, Logseq and others)
+  can open the same folder.
+
+  THE NOTEBOOK FOLDER
+  By default the notebook is ~/Documents/Notes (or ~/Notes when there is no
+  Documents folder). It is created the first time notes mode is used.
+  /notes <folder> (or Options > Notes > Choose notebook folder) uses another
+  folder; relative paths are taken from the current directory. The folder is
+  remembered across sessions when "Remember page view, layout & notes" is
+  on in Options > Settings (section 18), together with which branches were
+  open and whether the sidebar showed notes.
+
+  KEYBOARD (when the notes tree has focus)
+  Up / Down, k / j     Move the highlight (PgUp / PgDn: 10 rows)
+  Home / End           First / last row
+  Enter                Open the note, or the folder's page, and start typing
+  Space                Folders: expand / collapse. Notes: open, stay in tree
+  Right, l             Expand a folder (or open a note, staying in the tree)
+  Left, h              Collapse a folder, or jump to the parent folder
+  n                    New note in the highlighted folder (or beside the
+                       highlighted note)
+  f                    New folder there
+  r, F2                Rename the highlighted note or folder
+  m                    Move it to another folder
+  d, Delete            Delete it (moves it to the notebook's .trash folder;
+                       asks first)
+  /                    Search notes
+  ?                    List these keys in the status bar
+  w                    Back to the window list
+  Esc                  Clear a search; otherwise return to the editor
+  Tab                  Return to the editor
+
+  New, rename, move and search open the command line with the command
+  filled in (for example "/note Story/Characters/"), so you only type the
+  name. Tab completes folder names there. Esc cancels and returns to the
+  tree. The same actions are in Options > Notes; used from the menu while
+  you are editing a note, they apply to that note.
+
+  Names may contain spaces but not / \ | # [ ] : * ? " < > and may not start
+  with a dot (these would break links or cannot be stored on Windows).
+
+  MOUSE
+  Click a note to open it; click a folder to expand or collapse it. The
+  wheel over the tree moves the highlight.
+
+  LINKS BETWEEN NOTES
+  Write [[Character 1]] in any note to link to the note of that name. With
+  the cursor on a link, Alt+O (Options > Notes > Follow link) opens it:
+    * The name is matched without regard to letter case, first next to the
+      current note, then anywhere in the notebook.
+    * A folder name opens that folder's page.
+    * [[Story/Places/The City]] names a note by its path in the notebook.
+    * [[Name|shown text]] and [[Name#Heading]] link to "Name".
+    * If no note has that name, it is created next to the current note and
+      opened, so you can write links first and fill them in later.
+  Ordinary Markdown links to notes, such as [the city](../Places/City.md),
+  work too (relative to the current note). Web links are left alone.
+
+  Renaming a note or folder updates every [[link]] to it throughout the
+  notebook. Notes open in a tab are changed in the tab (Ctrl+Z undoes it);
+  if such a note had no unsaved changes it is saved again straight away.
+  Moving a note does not change its name, so links keep working.
+
+  SEARCH
+  "/" in the tree (or /notesearch <text>) lists every note whose name,
+  folder or text contains the search text, ignoring letter case, as
+  "Name · Folder". Enter opens a result. Esc in the tree, or /notesearch
+  with no text, shows the whole tree again.
+
+  DELETING
+  Deleted notes and folders are moved to a hidden .trash folder inside the
+  notebook, keeping their folder layout, so nothing is lost by accident. To
+  restore one, move it back with your file manager; empty .trash the same
+  way. Notes with unsaved changes must be saved or closed first; open tabs
+  of the deleted notes are closed.
+
+  WRITING NOTES
+  Notes are highlighted as Markdown (section 20): headings, **bold**,
+  *italic*, `code`, lists, quotes, links and [[links]] are coloured. Task
+  lists work too:
+     - [ ] Backstory
+     - [x] Name her          (a finished task is dimmed)
+  Alt+X ticks or unticks the checkbox on the current (or every selected)
+  line; on a line without one it adds "- [ ] ". The formatting keys of
+  section 10 (Ctrl+B bold, Ctrl+T italic, Alt+H heading...) work as usual.
+
+  NOTE COMMANDS
+    /notes [on|off]       Show or hide notes in the sidebar
+    /notes <folder>       Use another notebook folder
+    /note <path>          Open a note, creating it (and its folders) if
+                          needed, e.g. /note Story/Characters/Character 3.
+                          A folder's path opens its page.
+    /notefolder <path>    Create a folder
+    /noterename <name>    Rename the highlighted (or current) note or folder
+    /notemove <folder>    Move it into <folder> (empty = the top level)
+    /notedel              Delete it (to .trash; asks first)
+    /notesearch [text]    Search notes; no text shows the whole tree
+  Paths are relative to the notebook folder and use "/" on every system.
 
 
 ==============================================================================
@@ -1087,7 +1238,17 @@ PAGE VIEW
   Page view shows documents as pages, like a word processor's side-by-side
   view. It is off by default (the continuous view); turn it on with
   Options > View > Page view or /pages auto, and turn on "Remember page
-  view & layout" (Options > Settings) to keep it on. A page is 65 characters wide and 54 lines tall: US
+  view, layout & notes" (Options > Settings) to keep it on.
+
+  QUICK SWITCH (Alt+P)
+  Alt+P switches between the continuous view and page view with pages
+  stretched to fill the window (Options > View > Switch continuous /
+  pages, or /pages toggle) - handy when moving between writing and code.
+  It returns to the page count you chose last (Auto at first) and always
+  uses "Fill window" scaling; choose Actual size in Options > View > Page
+  scaling if you want true-size pages instead.
+
+  A page is 65 characters wide and 54 lines tall: US
   Letter (8.5 x 11 in) with 1 in margins at typewriter spacing (10
   characters and 6 lines per inch). Text wraps at word boundaries and flows
   from the bottom of one page to the top of the next. Each page shows its
@@ -1164,9 +1325,10 @@ SAVED SETTINGS (Options > Settings)
   Normally every start uses the defaults. Two independent switches keep
   your choices across sessions:
     [ ] Remember theme across sessions
-    [ ] Remember page view & layout across sessions
+    [ ] Remember page view, layout & notes across sessions
         (page view, page size, page scaling, wrap, line numbers, sidebar,
-        whitespace and mouse capture)
+        whitespace, mouse capture, and the notebook folder, its open
+        branches and whether the sidebar shows notes)
   Turning a switch on saves the current values immediately, and later
   changes are saved as you make them. Turning it off stops remembering that
   group (the file is removed when nothing is remembered). "Reset settings
@@ -1844,12 +2006,19 @@ THE SCREEN IS GARBLED AFTER A CRASH
  Ctrl+↑/↓          scroll view
  Alt+PgUp/PgDn     spread of pages (page view)
 
+ NOTES (section 16)
+ Alt+N     notes tree / back           Alt+O   follow [[link]]
+ Alt+X     tick / untick checkbox      /note Folder/Name   new note
+ In the tree: Enter open  n note  f folder  r rename  m move  d delete
+              / search  Space/→ expand  ← collapse  w windows  ? keys
+
  PAGES & SETTINGS
  Options › View › Page view   Off / Auto / 1-8 pages   (/pages)
  Options › View › Page size   Letter, A4, Legal...     (/pagesize)
  Options › View › Page scaling  Actual / Fill window    (/pagescale)
+ Alt+P                        continuous <-> pages filling the window
  Alt+Enter                    insert page break        (/pagebreak)
- Options › Settings           remember theme / layout  (/remember)
+ Options › Settings           remember theme / layout & notes (/remember)
 
 ==============================================================================
                               End of manual

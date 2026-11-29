@@ -20,6 +20,8 @@ use crate::menu::{Action, Menu, MenuCtx, SubMenu};
 use crate::syntax::{self, LANGUAGES};
 use crate::theme::{Theme, THEMES};
 
+mod notes_mode;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Focus {
     Editor,
@@ -40,6 +42,7 @@ pub enum ConfirmKind {
     Overwrite { path: PathBuf, target: usize, close_after: bool },
     Reload(usize),
     LossySave { idx: usize, close_after: bool },
+    DeleteNote(PathBuf),
 }
 
 pub struct Confirm {
@@ -123,6 +126,14 @@ pub struct App {
     dragging: bool,
     /// Set when mouse capture should be (re)applied by the terminal layer.
     pub mouse_changed: bool,
+    /// The notebook, once notes mode has been used.
+    pub notes: Option<crate::notes::Notebook>,
+    /// The note a pending /noterename, /notemove or /notedel applies to.
+    note_target: Option<PathBuf>,
+    /// Return focus to the notes tree after the command line closes.
+    return_to_sidebar: bool,
+    /// Page view Alt-P switches back to (the last one used; Auto at first).
+    last_page_mode: PageMode,
 }
 
 pub const COMMANDS: &[&str] = &[
@@ -130,7 +141,7 @@ pub const COMMANDS: &[&str] = &[
     "/replace", "/goto", "/lang", "/tabsize", "/theme", "/encoding", "/eol", "/reload", "/cd", "/win", "/next",
     "/prev", "/tag", "/upper", "/lower", "/title", "/sort", "/trim", "/comment", "/bold", "/italic", "/json",
     "/reflow", "/log", "/clear", "/help", "/menu", "/pages", "/pagesize", "/pagescale", "/wrap", "/pagebreak", "/settings",
-    "/remember",
+    "/remember", "/notes", "/note", "/notefolder", "/noterename", "/notemove", "/notedel", "/notesearch",
 ];
 
 impl App {
@@ -156,7 +167,14 @@ impl App {
             last_click: None,
             dragging: false,
             mouse_changed: false,
+            notes: None,
+            note_target: None,
+            return_to_sidebar: false,
+            last_page_mode: PageMode::Auto,
         };
+        if app.settings.page_mode != PageMode::Off {
+            app.last_page_mode = app.settings.page_mode;
+        }
         for p in paths {
             app.open_path(&fileio::expand_tilde(p));
         }
@@ -164,6 +182,9 @@ impl App {
             app.new_doc(None);
         }
         app.active = 0;
+        if app.settings.notes_sidebar && app.notebook().is_none() {
+            app.settings.notes_sidebar = false;
+        }
         app.msg(Level::Info, "Welcome to text_killer. F2/^P: menu · ^O: open · ^S: save · F1: help");
         app
     }
@@ -215,7 +236,10 @@ impl App {
 
     pub fn switch_to(&mut self, idx: usize) {
         if idx < self.docs.len() {
-            self.doc_mut().seal();
+            // `active` can be past the end right after its tab was closed.
+            if let Some(d) = self.docs.get_mut(self.active) {
+                d.seal();
+            }
             self.active = idx;
             self.sidebar_sel = idx;
             self.follow_cursor = true;
@@ -363,6 +387,7 @@ impl App {
                 }
                 let lines = d.line_count();
                 self.msg(Level::Info, format!("-!- saved {} ({lines} lines, {bytes} bytes)", abs.display()));
+                self.refresh_notes();
                 if close_after {
                     self.close_tab(idx, true);
                 }
@@ -453,10 +478,12 @@ impl App {
                 | Action::SetPageSize(_)
                 | Action::SetPageScale(_)
                 | Action::ToggleWrap
+                | Action::TogglePageView
                 | Action::ToggleLineNumbers
                 | Action::ToggleSidebar
                 | Action::ToggleWhitespace
                 | Action::ToggleMouse
+                | Action::ToggleNotes
         );
         if (theme_change && self.settings.remember_theme) || (layout_change && self.settings.remember_layout) {
             if let Err(e) = self.settings.save() {
@@ -569,13 +596,30 @@ impl App {
                 d.overwrite = !d.overwrite;
             }
             Action::NextTheme => self.run_inner(Action::SetTheme((self.settings.theme + 1) % THEMES.len())),
+            Action::TogglePageView => {
+                // Continuous view <-> page view stretched to fill the window.
+                if self.settings.page_mode == PageMode::Off {
+                    self.settings.page_scale = PageScale::Fill;
+                    self.run_inner(Action::SetPageMode(self.last_page_mode));
+                } else {
+                    self.run_inner(Action::SetPageMode(PageMode::Off));
+                }
+            }
             Action::SetPageMode(m) => {
+                if m != PageMode::Off {
+                    self.last_page_mode = m;
+                }
                 self.settings.page_mode = m;
                 self.follow_cursor = true;
                 let what = match m {
                     PageMode::Off => "off (continuous view)".to_owned(),
                     PageMode::Auto => "auto (as many pages as fit)".to_owned(),
                     PageMode::Fixed(n) => format!("{n} page(s)"),
+                };
+                let what = match (m, self.settings.page_scale) {
+                    (PageMode::Off, _) => what,
+                    (_, PageScale::Fill) => format!("{what}, filling the window"),
+                    (_, PageScale::Actual) => format!("{what}, actual size"),
                 };
                 self.msg(Level::Info, format!("-!- page view: {what}"));
             }
@@ -608,9 +652,9 @@ impl App {
             Action::ToggleRememberLayout => {
                 self.settings.remember_layout = !self.settings.remember_layout;
                 let what = if self.settings.remember_layout {
-                    "page view & layout will be remembered"
+                    "page view, layout & notes will be remembered"
                 } else {
-                    "page view & layout will not be remembered"
+                    "page view, layout & notes will not be remembered"
                 };
                 self.settings_saved_msg(what);
             }
@@ -681,7 +725,25 @@ impl App {
                     self.settings.sidebar = true;
                     self.focus = Focus::Sidebar;
                     self.sidebar_sel = self.active;
+                    if self.settings.notes_sidebar {
+                        self.refresh_notes();
+                    }
                 }
+            }
+            Action::ToggleNotes => self.set_notes_sidebar(!self.settings.notes_sidebar),
+            Action::NewNote => self.notes_action_new(false),
+            Action::NewNoteFolder => self.notes_action_new(true),
+            Action::RenameNote => self.notes_action_rename(),
+            Action::MoveNote => self.notes_action_move(),
+            Action::DeleteNote => self.notes_action_delete(),
+            Action::SearchNotes => {
+                let q = self.notes.as_ref().and_then(|n| n.filter.clone()).unwrap_or_default();
+                self.prompt(&format!("/notesearch {q}"), false);
+            }
+            Action::FollowLink => self.follow_link(),
+            Action::NotesFolder => {
+                let root = self.notes_root().display().to_string();
+                self.prompt(&format!("/notes {root}"), false);
             }
             Action::FocusCommand => self.prompt("", false),
             Action::MessageLog => self.overlay = Some(Overlay::Log { scroll: usize::MAX }),
@@ -710,6 +772,7 @@ impl App {
             wrap: self.settings.wrap,
             remember_theme: self.settings.remember_theme,
             remember_layout: self.settings.remember_layout,
+            notes_sidebar: self.settings.notes_sidebar,
         }
     }
 
@@ -801,6 +864,7 @@ impl App {
         }
         match self.focus {
             Focus::Editor => self.handle_editor_key(key),
+            Focus::Sidebar if self.settings.notes_sidebar => self.handle_notes_key(key),
             Focus::Sidebar => self.handle_sidebar_key(key),
             Focus::Command => self.handle_command_key(key),
         }
@@ -831,6 +895,17 @@ impl App {
             KeyCode::F(8) => Action::NextTheme,
             KeyCode::F(9) => Action::ToggleMouse,
             KeyCode::F(12) => Action::SaveAs,
+            KeyCode::Char('p' | 'P') if alt && !ctrl => Action::TogglePageView,
+            // Alt-N: focus the notes tree; again to go back to the windows list.
+            KeyCode::Char('n' | 'N') if alt && !ctrl => {
+                if self.settings.notes_sidebar && self.focus != Focus::Sidebar {
+                    self.settings.sidebar = true;
+                    self.focus = Focus::Sidebar;
+                    self.refresh_notes();
+                    return true;
+                }
+                Action::ToggleNotes
+            }
             KeyCode::PageDown if ctrl => Action::NextTab,
             KeyCode::PageUp if ctrl => Action::PrevTab,
             KeyCode::Right if alt && !shift => Action::NextTab,
@@ -888,13 +963,14 @@ impl App {
                 let text = self.cmdline.text.clone();
                 self.cmdline.push_history(&text);
                 self.cmdline.clear();
-                self.focus = Focus::Editor;
+                self.focus = if std::mem::take(&mut self.return_to_sidebar) { Focus::Sidebar } else { Focus::Editor };
                 self.follow_cursor = true;
                 self.execute(&text);
             }
             InputResult::Cancel => {
                 self.cmdline.clear();
-                self.focus = Focus::Editor;
+                self.note_target = None;
+                self.focus = if std::mem::take(&mut self.return_to_sidebar) { Focus::Sidebar } else { Focus::Editor };
                 if let Some(o) = self.search_origin.take() {
                     let d = self.doc_mut();
                     d.anchor = None;
@@ -948,7 +1024,8 @@ impl App {
         }
         // Path completion for file commands.
         let (cmd, arg) = text.split_once(' ').unwrap_or((&text, ""));
-        if !matches!(cmd, "/open" | "/o" | "/join" | "/j" | "/saveas" | "/save" | "/w" | "/cd" | "/e") {
+        let note_cmd = matches!(cmd, "/note" | "/notefolder" | "/notemove");
+        if !note_cmd && !matches!(cmd, "/open" | "/o" | "/join" | "/j" | "/saveas" | "/save" | "/w" | "/cd" | "/e" | "/notes") {
             if cmd == "/lang" {
                 let a = arg.to_lowercase();
                 let names: Vec<&str> = LANGUAGES
@@ -964,12 +1041,15 @@ impl App {
             }
             return;
         }
-        let base_dir = self
-            .doc()
-            .path
-            .as_ref()
-            .and_then(|p| p.parent().map(Path::to_path_buf))
-            .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+        let base_dir = if note_cmd {
+            self.notes_root()
+        } else {
+            self.doc()
+                .path
+                .as_ref()
+                .and_then(|p| p.parent().map(Path::to_path_buf))
+                .unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
+        };
         let (dir_part, file_part) = match arg.rfind('/') {
             Some(i) => (&arg[..=i], &arg[i + 1..]),
             None => ("", arg),
@@ -1114,6 +1194,7 @@ impl App {
                 self.write_doc(target, &path, close_after);
             }
             (ConfirmKind::Reload(i), Some(_)) => self.reload(i, true),
+            (ConfirmKind::DeleteNote(p), Some(_)) => self.delete_note(&p),
             (ConfirmKind::LossySave { idx, close_after }, Some(_)) => {
                 if let Some(path) = self.docs.get(idx).and_then(|d| d.path.clone()) {
                     self.docs[idx].lossy_import = false;
@@ -1172,6 +1253,8 @@ impl App {
                 'l' => self.format(FormatOp::Lower),
                 't' => self.format(FormatOp::Title),
                 'q' => self.format(FormatOp::Reflow),
+                'x' => self.format(FormatOp::ToggleTask),
+                'o' => self.run(Action::FollowLink),
                 'b' => {
                     let d = self.doc_mut();
                     let p = d.word_left(d.cursor);
@@ -1441,8 +1524,12 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 if inside(self.layout.sidebar) {
                     if let Some(&(_, idx)) = self.layout.sidebar_rows.iter().find(|(r, _)| *r == y) {
-                        self.switch_to(idx);
-                        self.focus = Focus::Editor;
+                        if self.settings.notes_sidebar {
+                            self.notes_click(idx);
+                        } else {
+                            self.switch_to(idx);
+                            self.focus = Focus::Editor;
+                        }
                     }
                 } else if inside(self.layout.editor) {
                     self.focus = Focus::Editor;
@@ -1479,6 +1566,12 @@ impl App {
             MouseEventKind::Up(_) => self.dragging = false,
             MouseEventKind::ScrollUp if !inside(self.layout.sidebar) => self.scroll_view(-3),
             MouseEventKind::ScrollDown if !inside(self.layout.sidebar) => self.scroll_view(3),
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if self.settings.notes_sidebar => {
+                if let Some(nb) = self.notes.as_mut() {
+                    let last = nb.rows.len().saturating_sub(1);
+                    nb.sel = if m.kind == MouseEventKind::ScrollUp { nb.sel.saturating_sub(3) } else { (nb.sel + 3).min(last) };
+                }
+            }
             MouseEventKind::ScrollUp => self.run(Action::PrevTab),
             MouseEventKind::ScrollDown => self.run(Action::NextTab),
             MouseEventKind::ScrollLeft => {
@@ -1515,6 +1608,9 @@ impl App {
         }
         let (cmd, rest) = input.split_once(' ').unwrap_or((input, ""));
         let rest = rest.trim();
+        if cmd.starts_with("/note") && self.notes_command(cmd, rest) {
+            return;
+        }
         let args = parse_args(rest);
         let arg0 = args.first().map(String::as_str).unwrap_or("");
         match cmd {
@@ -1722,9 +1818,10 @@ impl App {
                     format::reflow(self.doc_mut(), width);
                 }
             }
+            "/pages" | "/pageview" if rest == "toggle" => self.run(Action::TogglePageView),
             "/pages" | "/pageview" => match PageMode::parse(rest) {
                 Some(m) => self.run(Action::SetPageMode(m)),
-                None => self.msg(Level::Warn, "usage: /pages off|auto|1-12"),
+                None => self.msg(Level::Warn, "usage: /pages off|auto|1-12|toggle"),
             },
             "/pagescale" | "/scale" => match PageScale::parse(rest) {
                 Some(sc) => self.run(Action::SetPageScale(sc)),
@@ -1801,6 +1898,7 @@ fn keeps_menu_open(a: Action) -> bool {
             | Action::ToggleWrap
             | Action::ToggleRememberTheme
             | Action::ToggleRememberLayout
+            | Action::ToggleNotes
     )
 }
 
@@ -1925,6 +2023,35 @@ mod tests {
         assert_eq!(app.settings.page_mode, PageMode::Fixed(10));
         app.execute("/pagesize 70x50");
         assert_eq!(app.settings.page_size, PageSize { cols: 70, rows: 50 });
+    }
+
+    #[test]
+    fn closing_the_last_tab_while_active() {
+        let mut app = App::new(&[]);
+        app.execute("/new b");
+        app.execute("/new c");
+        assert_eq!(app.active, 2);
+        app.execute("/close");
+        assert_eq!((app.docs.len(), app.active), (2, 1));
+        app.execute("/close");
+        app.execute("/close");
+        assert_eq!(app.docs.len(), 1);
+    }
+
+    #[test]
+    fn alt_p_switches_continuous_and_fill_pages() {
+        let mut app = App::new(&[]);
+        let alt_p = KeyEvent::new(KeyCode::Char('p'), KeyModifiers::ALT);
+        assert_eq!(app.settings.page_mode, PageMode::Off);
+        app.handle_key(alt_p);
+        assert_eq!((app.settings.page_mode, app.settings.page_scale), (PageMode::Auto, PageScale::Fill));
+        app.handle_key(alt_p);
+        assert_eq!(app.settings.page_mode, PageMode::Off);
+        // It returns to the page count chosen last.
+        app.run(Action::SetPageMode(PageMode::Fixed(2)));
+        app.handle_key(alt_p);
+        app.handle_key(alt_p);
+        assert_eq!((app.settings.page_mode, app.settings.page_scale), (PageMode::Fixed(2), PageScale::Fill));
     }
 
     #[test]

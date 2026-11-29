@@ -12,6 +12,7 @@ mod fileio;
 mod format;
 mod input;
 mod menu;
+mod notes;
 mod syntax;
 mod theme;
 mod ui;

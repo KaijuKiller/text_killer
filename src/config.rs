@@ -7,7 +7,7 @@
 //! The TEXT_KILLER_CONFIG environment variable overrides the path.
 //!
 //! Nothing is written unless the user turns on "Remember theme" and/or
-//! "Remember page view & layout" in Options › Settings.
+//! "Remember layout & notes" in Options › Settings.
 
 use std::fs;
 use std::path::PathBuf;
@@ -124,6 +124,12 @@ pub struct Settings {
     pub wrap: bool,
     pub remember_theme: bool,
     pub remember_layout: bool,
+    /// The sidebar shows the notes tree instead of the open documents.
+    pub notes_sidebar: bool,
+    /// Notebook folder; None uses [`crate::notes::default_root`].
+    pub notes_dir: Option<PathBuf>,
+    /// Expanded notebook folders (relative paths).
+    pub notes_open: Vec<String>,
 }
 
 impl Default for Settings {
@@ -140,6 +146,9 @@ impl Default for Settings {
             wrap: false,
             remember_theme: false,
             remember_layout: false,
+            notes_sidebar: false,
+            notes_dir: None,
+            notes_open: Vec::new(),
         }
     }
 }
@@ -205,6 +214,11 @@ impl Settings {
                 "sidebar" => self.sidebar = parse_bool(&v).unwrap_or(self.sidebar),
                 "whitespace" => self.whitespace = parse_bool(&v).unwrap_or(self.whitespace),
                 "mouse" => self.mouse = parse_bool(&v).unwrap_or(self.mouse),
+                "notes_sidebar" => self.notes_sidebar = parse_bool(&v).unwrap_or(self.notes_sidebar),
+                "notes_dir" if !v.is_empty() => self.notes_dir = Some(PathBuf::from(v)),
+                "notes_open" => {
+                    self.notes_open = v.split('|').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
+                }
                 _ => {}
             }
         }
@@ -229,6 +243,13 @@ impl Settings {
             s.push_str(&format!("sidebar = {}\n", self.sidebar));
             s.push_str(&format!("whitespace = {}\n", self.whitespace));
             s.push_str(&format!("mouse = {}\n", self.mouse));
+            s.push_str(&format!("notes_sidebar = {}\n", self.notes_sidebar));
+            if let Some(d) = &self.notes_dir {
+                s.push_str(&format!("notes_dir = {}\n", d.display()));
+            }
+            if !self.notes_open.is_empty() {
+                s.push_str(&format!("notes_open = {}\n", self.notes_open.join(" | ")));
+            }
         }
         s
     }
@@ -301,6 +322,16 @@ mod tests {
         u.apply(&s.serialize());
         assert_eq!((u.page_mode, u.page_size, u.wrap), (PageMode::Fixed(2), PageSize { cols: 70, rows: 60 }, true));
         assert_eq!(u.page_scale, PageScale::Fill);
+
+        // The notebook folder and its open branches are part of the layout.
+        s.notes_dir = Some(PathBuf::from("/home/x/My Notes"));
+        s.notes_open = vec!["Story".into(), "Story/Characters".into()];
+        s.notes_sidebar = true;
+        let mut w = Settings::default();
+        w.apply(&s.serialize());
+        assert_eq!(w.notes_dir.as_deref(), Some(std::path::Path::new("/home/x/My Notes")));
+        assert_eq!(w.notes_open, ["Story", "Story/Characters"]);
+        assert!(w.notes_sidebar);
     }
 
     #[test]

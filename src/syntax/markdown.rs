@@ -75,9 +75,14 @@ pub fn tokenize(chars: &[char], ctx: &mut Ctx, out: &mut [Kind]) {
         out[ls] = Kind::Keyword;
         i = ls + 2;
         // Task list [ ] / [x]
-        if starts_with_at(chars, i, "[ ]") || starts_with_at(chars, i, "[x]") || starts_with_at(chars, i, "[X]") {
+        if starts_with_at(chars, i, "[ ]") {
             fill(out, i, i + 3, Kind::Keyword);
             i += 3;
+        } else if starts_with_at(chars, i, "[x]") || starts_with_at(chars, i, "[X]") {
+            // A finished task is dimmed.
+            fill(out, i, i + 3, Kind::Keyword);
+            fill(out, i + 3, end, Kind::Comment);
+            return;
         }
     } else if c.is_ascii_digit() {
         let mut j = ls;
@@ -167,6 +172,14 @@ fn inline(chars: &[char], start: usize, end: usize, ctx: &mut Ctx, out: &mut [Ki
         if c == '~' && starts_with_at(chars, i, "~~") {
             if let Some(cl) = (i + 2..end.saturating_sub(1)).find(|&j| starts_with_at(chars, j, "~~")) {
                 fill(out, i, cl + 2, Kind::Comment);
+                i = cl + 2;
+                continue;
+            }
+        }
+        // [[Wiki links]] between notes.
+        if starts_with_at(chars, i, "[[") {
+            if let Some(cl) = (i + 2..end.saturating_sub(1)).find(|&j| starts_with_at(chars, j, "]]")) {
+                fill(out, i, cl + 2, Kind::Link);
                 i = cl + 2;
                 continue;
             }

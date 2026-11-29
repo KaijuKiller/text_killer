@@ -126,7 +126,12 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     .areas(area);
 
     // The sidebar scales with width and hides itself on narrow terminals.
-    let sidebar_w = if app.settings.sidebar && area.width >= 50 { (area.width / 6).clamp(14, 28) } else { 0 };
+    let sidebar_w = match (app.settings.sidebar && area.width >= 50, app.settings.notes_sidebar) {
+        (false, _) => 0,
+        // The notes tree needs room for nested names.
+        (true, true) => (area.width / 5).clamp(18, 36),
+        (true, false) => (area.width / 6).clamp(14, 28),
+    };
     let [side, main] = Layout::horizontal([Constraint::Length(sidebar_w), Constraint::Min(1)]).areas(body);
 
     app.layout.sidebar = side;

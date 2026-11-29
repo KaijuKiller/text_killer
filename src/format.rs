@@ -33,6 +33,7 @@ pub enum FormatOp {
     MoveLineDown,
     PrettyJson,
     MinifyJson,
+    ToggleTask,
 }
 
 impl FormatOp {
@@ -66,6 +67,7 @@ impl FormatOp {
             Self::MoveLineDown => "Move line down",
             Self::PrettyJson => "Pretty-print JSON",
             Self::MinifyJson => "Minify JSON",
+            Self::ToggleTask => "Toggle checkbox",
         }
     }
 }
@@ -81,6 +83,7 @@ pub fn apply(doc: &mut Document, op: FormatOp) -> Result<Option<String>, String>
             wrap_selection(doc, &pre, &post);
         }
         FormatOp::Heading => heading(doc)?,
+        FormatOp::ToggleTask => toggle_task(doc),
         FormatOp::ToggleComment => toggle_comment(doc)?,
         FormatOp::Indent => indent(doc),
         FormatOp::Outdent => outdent(doc),
@@ -206,6 +209,49 @@ pub fn wrap_selection(doc: &mut Document, pre: &str, post: &str) {
         d.anchor = Some(ns);
         d.cursor = ne;
     });
+}
+
+/// The checkbox state of a Markdown task line: `- [ ] x` / `- [x] x`.
+/// Returns (index just after the marker, checked) or None.
+fn task_marker(line: &str) -> Option<(usize, bool)> {
+    let ind = line.len() - line.trim_start().len();
+    let rest = &line[ind..];
+    let bullet = rest.chars().next().filter(|c| matches!(c, '-' | '*' | '+'))?;
+    let rest = rest[bullet.len_utf8()..].strip_prefix(' ')?;
+    let checked = match rest.get(..3)? {
+        "[ ]" => false,
+        "[x]" | "[X]" => true,
+        _ => return None,
+    };
+    Some((ind + 2 + 3, checked))
+}
+
+/// Ticks or unticks Markdown checkboxes on the selected lines. A plain list
+/// item or plain line becomes an unticked task.
+pub fn toggle_task_line(line: &str) -> String {
+    if let Some((end, checked)) = task_marker(line) {
+        let mark = if checked { "[ ]" } else { "[x]" };
+        return format!("{}{mark}{}", &line[..end - 3], &line[end..]);
+    }
+    let ind = line.len() - line.trim_start().len();
+    let rest = &line[ind..];
+    let body = ["- ", "* ", "+ "].iter().find_map(|b| rest.strip_prefix(b)).unwrap_or(rest);
+    format!("{}- [ ] {body}", &line[..ind])
+}
+
+fn toggle_task(doc: &mut Document) {
+    let (first, last) = doc.selected_line_range();
+    let cursor = doc.cursor;
+    doc.transact(EditKind::Other, |d| {
+        for l in first..=last {
+            if first != last && d.lines[l].trim().is_empty() {
+                continue;
+            }
+            let new = toggle_task_line(&d.lines[l]);
+            d.replace_line(l, &new);
+        }
+    });
+    doc.cursor = doc.clamp(cursor);
 }
 
 fn heading(doc: &mut Document) -> Result<(), String> {
@@ -724,6 +770,14 @@ pub fn json_format(src: &str, pretty: bool, indent: usize) -> Result<String, Str
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn task_checkboxes() {
+        assert_eq!(super::toggle_task_line("- [ ] milk"), "- [x] milk");
+        assert_eq!(super::toggle_task_line("  * [X] eggs"), "  * [ ] eggs");
+        assert_eq!(super::toggle_task_line("- bread"), "- [ ] bread");
+        assert_eq!(super::toggle_task_line("    tea"), "    - [ ] tea");
+    }
+
     use super::*;
 
     fn doc(name: &str, t: &str) -> Document {

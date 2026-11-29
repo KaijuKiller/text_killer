@@ -31,6 +31,7 @@ FORMATTING
   ^B bold   ^T italic   ^U underline   ^E inline code   Alt-H heading
   ^/ toggle comment   Alt-U upper   Alt-L lower   Alt-T title case
   Alt-Q reflow paragraph   (HTML uses tags, Markdown/text uses ** * ` ~~)
+  Alt-X tick / untick a Markdown checkbox  - [ ] task
   Alt-Enter insert page break (kept as real page breaks in .odt/.docx/.rtf)
   More in Options › Format and Options › Lines (sort, trim, JSON, tabs…)
 
@@ -42,7 +43,8 @@ VIEW
   F4 line numbers  F5 window list  F7 whitespace  F8 next theme  F9 mouse
   Options › View › Theme picks a theme (Crimson is the default)
 
-PAGE VIEW (off by default; turn on in Options › View › Page view, or /pages)
+PAGE VIEW (off by default; Alt-P switches between the continuous view and
+  pages that fill the window; more in Options › View › Page view, or /pages)
   Shows documents as US Letter pages (65 x 54 characters) side by side, as
   many as fit (Auto, up to 12) or a fixed 1-8. Page scaling \"Fill window\"
   stretches the pages to use the whole window. Off is the continuous view;
@@ -51,8 +53,17 @@ PAGE VIEW (off by default; turn on in Options › View › Page view, or /pages)
   Home/End go to the row start/end first, then the line start/end
   Mouse wheel scrolls the spread, then turns pages. Page size: A4, Legal...
 
+NOTES (Alt-N; Options › Notes)  — a notebook of Markdown files in folders
+  Alt-N shows the notes tree / moves between tree and text / back to windows
+  Tree: Enter open (a folder opens its page)  Space/→ expand  ← collapse
+        n new note  f new folder  r rename  m move  d delete (to .trash)
+        / search  w window list  Esc clear search / back to the text
+  Alt-O follow the [[link]] under the cursor (creates the note if missing)
+  Alt-X tick/untick a checkbox  - [ ]   Renaming updates [[links]] to it
+  Notebook: ~/Documents/Notes by default;  /notes <folder> to change it
+
 SETTINGS (Options › Settings)
-  Remember theme / Remember page view & layout across sessions; Reset.
+  Remember theme / Remember page view, layout & notes; Reset.
 
 COMMAND LINE (^L)  — Tab completes commands and paths, ↑↓ history
   /open <file…>  /join   /save [file]  /saveas <file>  /saveall  /wq
@@ -66,9 +77,11 @@ COMMAND LINE (^L)  — Tab completes commands and paths, ↑↓ history
   /tag <name> [attrs]  wrap selection in an HTML tag
   /upper /lower /title /sort [desc] /uniq /trim /comment /bold /italic
   /json [min]  /reflow [width]  /log  /clear  /menu  /help
-  /pages off|auto|1-12  /pagescale actual|fill
+  /pages off|auto|1-12|toggle  /pagescale actual|fill
   /pagesize letter|a4|legal|a5|wide|<cols>x<lines>
   /wrap [on|off]  /pagebreak  /remember theme|layout|all|none  /settings
+  /notes [on|off|<folder>]  /note <Folder/Name>  /notefolder <path>
+  /noterename <name>  /notemove <folder>  /notedel  /notesearch [text]
 
 FILE BROWSER
   type to filter (open) or edit the name (save)   ↑↓ PgUp PgDn select
