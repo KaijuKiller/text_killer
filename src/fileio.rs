@@ -75,12 +75,27 @@ pub fn file_name(path: &Path) -> String {
 /// Makes a path absolute without requiring it to exist.
 pub fn absolute(path: &Path) -> PathBuf {
     if let Ok(p) = fs::canonicalize(path) {
-        return p;
+        return strip_verbatim(p);
     }
     if path.is_absolute() {
         path.to_path_buf()
     } else {
         std::env::current_dir().map(|d| d.join(path)).unwrap_or_else(|_| path.to_path_buf())
+    }
+}
+
+/// On Windows, `canonicalize` returns "verbatim" paths (`\\?\C:\dir`,
+/// `\\?\UNC\server\share`). Turns them back into the usual form, so
+/// paths compare equal to ones built by joining names, and display normally.
+fn strip_verbatim(p: PathBuf) -> PathBuf {
+    let s = p.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    match s.strip_prefix(r"\\?\") {
+        // Only drive paths ("C:\..."); other verbatim forms need the prefix.
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => p,
     }
 }
 
@@ -308,6 +323,14 @@ mod tests {
         assert_eq!((t.as_str(), e), ("a\nb\n", LineEnding::CrLf));
         let (t, e) = normalize_newlines("a\nb");
         assert_eq!((t.as_str(), e), ("a\nb", LineEnding::Lf));
+    }
+
+    #[test]
+    fn verbatim_paths() {
+        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\C:\Users\x")), PathBuf::from(r"C:\Users\x"));
+        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\UNC\srv\share\a")), PathBuf::from(r"\\srv\share\a"));
+        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\Volume{x}\a")), PathBuf::from(r"\\?\Volume{x}\a"));
+        assert_eq!(strip_verbatim(PathBuf::from("/home/x")), PathBuf::from("/home/x"));
     }
 
     #[test]

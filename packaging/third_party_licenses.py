@@ -304,7 +304,15 @@ def generate() -> str:
 def main():
     text = generate()
     if "--check" in sys.argv:
-        if not OUT.exists() or OUT.read_text() != text:
+        old = OUT.read_text() if OUT.exists() else ""
+        if old != text:
+            import difflib
+
+            # Show what differs, so a failure on another machine (e.g. CI) can be diagnosed.
+            diff = list(difflib.unified_diff(old.splitlines(), text.splitlines(), "committed", "generated", lineterm="", n=2))
+            print("\n".join(diff[:80]))
+            if len(diff) > 80:
+                print(f"... ({len(diff) - 80} more diff lines)")
             sys.exit("THIRD-PARTY-LICENSES.txt is out of date: run python3 packaging/third_party_licenses.py")
         print("THIRD-PARTY-LICENSES.txt is up to date")
         return

@@ -16,12 +16,16 @@ impl App {
 
     /// The notebook, created (folder included) on first use.
     pub(super) fn notebook(&mut self) -> Option<&mut Notebook> {
-        if self.notes.as_ref().is_none_or(|nb| nb.root != self.notes_root()) {
-            let nb = Notebook::new(self.notes_root(), self.settings.notes_open.clone());
+        // Tabs hold fully resolved paths (fileio::absolute), so the notebook
+        // root is resolved the same way, once its folder exists.
+        let root = fileio::absolute(&self.notes_root());
+        if self.notes.as_ref().is_none_or(|nb| nb.root != root) {
+            let mut nb = Notebook::new(root, self.settings.notes_open.clone());
             if let Err(e) = nb.ensure_root() {
                 self.msg(Level::Error, format!("-!- can't create the notebook folder: {e}"));
                 return None;
             }
+            nb.root = fileio::absolute(&nb.root);
             self.notes = Some(nb);
         }
         let nb = self.notes.as_mut()?;
@@ -490,6 +494,10 @@ mod tests {
     fn notes_workflow() {
         let root = std::env::temp_dir().join(format!("tk-notes-app-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
+        // Resolve the temp folder like the editor does (macOS /private/var,
+        // Windows long names).
+        fs::create_dir_all(&root).unwrap();
+        let root = fileio::absolute(&root);
         let mut app = App::new(&[]);
         app.execute(&format!("/notes {}", root.display()));
         assert!(app.settings.notes_sidebar && root.is_dir());
