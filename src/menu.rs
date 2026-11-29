@@ -86,6 +86,7 @@ pub enum Action {
     FocusSidebar,
     FocusCommand,
     ToggleNotes,
+    FocusNotes,
     NewNote,
     NewNoteFolder,
     RenameNote,
@@ -241,7 +242,7 @@ pub fn items(s: SubMenu, ctx: MenuCtx) -> Vec<MenuItem> {
             item(format!("{}Wrap long lines (page view off)", check(ctx.wrap)), "/wrap", A::ToggleWrap),
             item("Toggle line numbers", "F4", A::ToggleLineNumbers),
             item("Toggle sidebar", "F5", A::ToggleSidebar),
-            item(format!("{}Notes in the sidebar", check(ctx.notes_sidebar)), "M-n", A::ToggleNotes),
+            item(format!("{}Notes section in the sidebar", check(ctx.notes_sidebar)), "", A::ToggleNotes),
             item("Toggle whitespace", "F7", A::ToggleWhitespace),
             item("Next theme", "F8", A::NextTheme),
             item("Toggle mouse capture", "F9", A::ToggleMouse),
@@ -250,7 +251,8 @@ pub fn items(s: SubMenu, ctx: MenuCtx) -> Vec<MenuItem> {
             item("Focus command line", "^L", A::FocusCommand),
         ],
         SubMenu::Notes => vec![
-            item(format!("{}Show notes in the sidebar", check(ctx.notes_sidebar)), "M-n", A::ToggleNotes),
+            item("Go to notes", "M-n", A::FocusNotes),
+            item(format!("{}Show the notes section in the sidebar", check(ctx.notes_sidebar)), "", A::ToggleNotes),
             item("New note...", "n", A::NewNote),
             item("New folder...", "f", A::NewNoteFolder),
             item("Rename...", "r", A::RenameNote),
@@ -421,7 +423,7 @@ pub fn notes_context(on_row: bool) -> Vec<MenuItem> {
         v.push(item("Delete (to .trash)", "d", A::DeleteNote));
     }
     v.push(item("Search notes...", "/", A::SearchNotes));
-    v.push(item("Show open documents", "w", A::ToggleNotes));
+    v.push(item("Hide the notes section", "", A::ToggleNotes));
     v
 }
 

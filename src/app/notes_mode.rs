@@ -1,4 +1,5 @@
-//! Notes mode: the notebook tree in the sidebar, note commands and links.
+//! The notes section of the sidebar: the notebook tree, note commands and
+//! links between notes.
 
 use std::path::{Path, PathBuf};
 
@@ -20,7 +21,8 @@ impl App {
         // root is resolved the same way, once its folder exists.
         let root = fileio::absolute(&self.notes_root());
         if self.notes.as_ref().is_none_or(|nb| nb.root != root) {
-            let mut nb = Notebook::new(root, self.settings.notes_open.clone());
+            // Every folder starts collapsed.
+            let mut nb = Notebook::new(root, []);
             if let Err(e) = nb.ensure_root() {
                 self.msg(Level::Error, format!("-!- can't create the notebook folder: {e}"));
                 return None;
@@ -42,12 +44,9 @@ impl App {
         }
     }
 
-    /// Copies the expanded folders into the settings and saves them when the
-    /// layout is remembered.
+    /// Saves the notebook folder and section visibility when the layout is
+    /// remembered. (Expanded folders are not kept: the tree starts collapsed.)
     fn save_notes_state(&mut self) {
-        if let Some(nb) = &self.notes {
-            self.settings.notes_open = nb.expanded.iter().cloned().collect();
-        }
         if self.settings.remember_layout {
             if let Err(e) = self.settings.save() {
                 self.msg(Level::Error, format!("-!- could not save settings: {e}"));
@@ -55,27 +54,43 @@ impl App {
         }
     }
 
-    /// Shows or hides the notes tree in the sidebar.
+    /// Shows or hides the notes section of the sidebar.
     pub(super) fn set_notes_sidebar(&mut self, on: bool) {
         self.settings.notes_sidebar = on;
-        if !on {
-            if self.focus == Focus::Sidebar {
-                self.sidebar_sel = self.active;
+        if on {
+            self.settings.sidebar = true;
+            self.msg(Level::Info, "-!- notes section shown (Alt-N jumps to it)");
+        } else {
+            if self.focus == Focus::Notes {
+                self.focus = Focus::Editor;
             }
-            self.msg(Level::Info, "-!- sidebar: open documents (Alt-N for notes)");
-            return;
+            self.msg(Level::Info, "-!- notes section hidden (Alt-N shows it again)");
         }
+    }
+
+    /// Alt-N: jumps to the notes section, or back to the text from it.
+    pub(super) fn focus_notes(&mut self) {
+        if self.focus == Focus::Notes {
+            self.focus = Focus::Editor;
+        } else {
+            self.focus_notes_section();
+        }
+    }
+
+    /// Moves the focus to the notes section (showing it and opening the
+    /// notebook, created on first use).
+    pub(super) fn focus_notes_section(&mut self) {
+        self.settings.notes_sidebar = true;
         self.settings.sidebar = true;
-        let current = self.doc().path.clone();
+        let first = self.notes.is_none();
         let Some(nb) = self.notebook() else { return };
-        if let Some(p) = current {
-            nb.reveal(&p);
-        }
         let root = nb.root.display().to_string();
         let empty = nb.rows.is_empty();
-        self.focus = Focus::Sidebar;
-        let tip = if empty { "press n to write your first note" } else { "Enter opens, n new note, f folder, ? keys" };
-        self.msg(Level::Info, format!("-!- notes: {root} ({tip})"));
+        self.focus = Focus::Notes;
+        if first {
+            let tip = if empty { "press n to write your first note" } else { "Enter opens, n new note, f folder, ? keys" };
+            self.msg(Level::Info, format!("-!- notes: {root} ({tip})"));
+        }
     }
 
     /// Opens a note in a tab (or switches to it) and selects it in the tree.
@@ -87,14 +102,13 @@ impl App {
         if let Some(nb) = self.notes.as_mut() {
             nb.reveal(path);
         }
-        self.save_notes_state();
-        self.focus = if focus_editor || !self.settings.notes_sidebar { Focus::Editor } else { Focus::Sidebar };
+        self.focus = if focus_editor || !self.settings.notes_sidebar { Focus::Editor } else { Focus::Notes };
     }
 
     /// The note or folder an operation applies to: the tree selection when
     /// the tree has focus, otherwise the current document if it is a note.
     fn note_subject(&mut self) -> Option<PathBuf> {
-        let from_tree = self.focus == Focus::Sidebar && self.settings.notes_sidebar;
+        let from_tree = self.focus == Focus::Notes;
         let doc_path = self.doc().path.clone();
         let nb = self.notebook()?;
         let doc_note = doc_path.filter(|p| nb.contains(p) && p.is_file());
@@ -104,7 +118,7 @@ impl App {
 
     /// Opens the command line with `prefill`, coming back to the tree after.
     fn note_prompt(&mut self, prefill: &str) {
-        self.return_to_sidebar = self.focus == Focus::Sidebar;
+        self.return_focus = (self.focus == Focus::Notes).then_some(Focus::Notes);
         self.prompt(prefill, false);
     }
 
@@ -114,7 +128,7 @@ impl App {
     }
 
     pub(super) fn notes_action_new(&mut self, folder: bool) {
-        let from_doc = self.focus != Focus::Sidebar;
+        let from_doc = self.focus != Focus::Notes;
         let doc_dir = self.doc().path.clone().and_then(|p| p.parent().map(Path::to_path_buf));
         let Some(nb) = self.notebook() else { return };
         let dir = match doc_dir.filter(|d| from_doc && nb.contains(d)) {
@@ -179,7 +193,6 @@ impl App {
             Ok(rel) => self.msg(Level::Info, format!("-!- moved to {rel}")),
             Err(e) => self.msg(Level::Error, format!("-!- delete failed: {e}")),
         }
-        self.save_notes_state();
     }
 
     /// Updates open tabs after files were renamed or moved.
@@ -278,7 +291,6 @@ impl App {
             KeyCode::Right | KeyCode::Char('l') => match row {
                 Some(r) if matches!(r.kind, RowKind::Folder { open: false, .. }) => {
                     nb.set_open(&r.path, true);
-                    self.save_notes_state();
                 }
                 Some(r) if r.kind == RowKind::Note => self.open_note(&r.path, false),
                 Some(_) => nb.sel = (nb.sel + 1).min(last),
@@ -287,7 +299,6 @@ impl App {
             KeyCode::Left | KeyCode::Char('h') => match row {
                 Some(r) if matches!(r.kind, RowKind::Folder { open: true, .. }) => {
                     nb.set_open(&r.path, false);
-                    self.save_notes_state();
                 }
                 Some(r) => {
                     let parent = r.path.parent().map(Path::to_path_buf);
@@ -301,7 +312,6 @@ impl App {
                 Some(r) if r.kind == RowKind::Note => self.open_note(&r.path, false),
                 Some(r) => {
                     nb.toggle(&r.path);
-                    self.save_notes_state();
                 }
                 None => {}
             },
@@ -327,10 +337,14 @@ impl App {
                 let q = nb.filter.clone().unwrap_or_default();
                 self.note_prompt(&format!("/notesearch {q}"));
             }
-            KeyCode::Char('w') => self.set_notes_sidebar(false),
+            KeyCode::Char('w') => {
+                // Over to the windows list (open documents).
+                self.focus = Focus::Sidebar;
+                self.sidebar_sel = self.active;
+            }
             KeyCode::Char('?') => self.msg(
                 Level::Info,
-                "notes: ⏎ open  space/→ expand  ← collapse  n new note  f folder  r rename  m move  d delete  / search  w windows",
+                "notes: ⏎ open  space/→ expand  ← collapse  n new note  f folder  r rename  m move  d delete  / search  w open documents",
             ),
             KeyCode::Esc if nb.filter.is_some() => {
                 nb.set_filter(None);
@@ -349,8 +363,7 @@ impl App {
             Some(r) if r.kind == RowKind::Note => self.open_note(&r.path, true),
             Some(r) => {
                 nb.toggle(&r.path);
-                self.focus = Focus::Sidebar;
-                self.save_notes_state();
+                self.focus = Focus::Notes;
             }
             None => {}
         }
@@ -361,14 +374,13 @@ impl App {
         let target = self.note_target.take();
         match cmd {
             "/notes" => match rest {
-                "" | "on" => self.set_notes_sidebar(true),
+                "" | "on" => self.focus_notes_section(),
                 "off" => self.set_notes_sidebar(false),
                 dir => {
                     let p = fileio::absolute(&self.resolve_path(dir));
                     self.settings.notes_dir = (p != notes::default_root()).then_some(p.clone());
-                    self.settings.notes_open.clear();
                     self.notes = None;
-                    self.set_notes_sidebar(true);
+                    self.focus_notes_section();
                     let note = if self.settings.remember_layout {
                         ""
                     } else {
@@ -390,7 +402,6 @@ impl App {
                             nb.reveal(&p);
                             let rel = nb.rel(&p);
                             self.msg(Level::Info, format!("-!- new folder {rel}"));
-                            self.save_notes_state();
                         }
                         Err(e) => self.msg(Level::Warn, format!("-!- {e}")),
                     }
@@ -430,7 +441,6 @@ impl App {
                             m.push_str(&format!("; links updated in {n} note(s)"));
                         }
                         self.msg(Level::Info, m);
-                        self.save_notes_state();
                     }
                     Err(e) => self.msg(Level::Warn, format!("-!- rename failed: {e}")),
                 }
@@ -449,7 +459,6 @@ impl App {
                             self.apply_moves(&moves);
                             self.msg(Level::Info, format!("-!- moved to {rel}"));
                         }
-                        self.save_notes_state();
                     }
                     Err(e) => self.msg(Level::Warn, format!("-!- move failed: {e}")),
                 }
@@ -461,15 +470,11 @@ impl App {
                 self.notes_action_delete();
             }
             "/notesearch" => {
-                let on = self.settings.notes_sidebar;
+                self.focus_notes_section();
                 let Some(nb) = self.notebook() else { return true };
                 nb.set_filter(Some(rest.to_owned()));
                 let hits = nb.rows.len();
                 let searching = nb.filter.is_some();
-                if !on {
-                    self.set_notes_sidebar(true);
-                }
-                self.focus = Focus::Sidebar;
                 if searching {
                     self.msg(Level::Info, format!("-!- {hits} note(s) match \"{rest}\" (Esc in the tree clears)"));
                 }
@@ -483,7 +488,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ratatui::crossterm::event::KeyModifiers;
+    use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
     use std::fs;
 
     fn key(c: KeyCode) -> KeyEvent {
@@ -501,7 +506,7 @@ mod tests {
         let mut app = App::new(&[]);
         app.execute(&format!("/notes {}", root.display()));
         assert!(app.settings.notes_sidebar && root.is_dir());
-        assert_eq!(app.focus, Focus::Sidebar);
+        assert_eq!(app.focus, Focus::Notes);
 
         // Create nested notes; the new note opens ready for typing.
         app.execute("/note Story/Characters/Character 1");
@@ -548,7 +553,7 @@ mod tests {
         assert!(app.docs.iter().all(|d| d.path.as_deref() != Some(moved.as_path())), "its tab was closed");
 
         // The tree: Enter on a folder opens (creating) its page.
-        app.focus = Focus::Sidebar;
+        app.focus = Focus::Notes;
         let nb = app.notes.as_mut().unwrap();
         nb.refresh();
         let story = nb.rows.iter().position(|r| r.label == "Story").unwrap();
@@ -566,4 +571,52 @@ mod tests {
 
         let _ = fs::remove_dir_all(&root);
     }
+
+    #[test]
+    fn notes_are_a_separate_sidebar_section() {
+        use ratatui::backend::TestBackend;
+        let root = std::env::temp_dir().join(format!("tk-notes-section-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("Story/Characters")).unwrap();
+        fs::write(root.join("Story/Characters/Hero.md"), "# Hero\n").unwrap();
+        fs::write(root.join("Ideas.md"), "# Ideas\n").unwrap();
+        let mut app = App::new(&[]);
+        app.settings.notes_dir = Some(root.clone());
+        let mut term = ratatui::Terminal::new(TestBackend::new(100, 24)).unwrap();
+        let mut screen = |app: &mut App| {
+            term.draw(|f| crate::ui::draw(f, app)).unwrap();
+            let b = term.backend().buffer().clone();
+            (0..24).map(|y| (0..30).map(|x| b[(x, y)].symbol().to_owned()).collect::<String>()).collect::<Vec<_>>()
+        };
+        let alt_n = KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT);
+
+        // Before the notebook is opened: just a heading under the windows list.
+        let lines = screen(&mut app);
+        assert!(lines.iter().any(|l| l.contains("windows")) && lines.iter().any(|l| l.contains("M-n: open notebook")));
+
+        // Alt-N jumps into the notes section; the tree starts collapsed.
+        app.handle_key(alt_n);
+        assert_eq!(app.focus, Focus::Notes);
+        let lines = screen(&mut app);
+        assert!(lines.iter().any(|l| l.contains("▸ Story")), "{lines:#?}");
+        assert!(!lines.iter().any(|l| l.contains("Hero")), "folders start collapsed");
+        assert!(lines.iter().any(|l| l.contains("untitled")), "the windows list stays visible");
+
+        // Alt-N again: back to the text. F6: the windows list.
+        app.handle_key(alt_n);
+        assert_eq!(app.focus, Focus::Editor);
+        app.handle_key(KeyEvent::new(KeyCode::F(6), KeyModifiers::NONE));
+        assert_eq!(app.focus, Focus::Sidebar);
+
+        // Clicking a note in the notes section opens it as a normal tab.
+        let &(y, _) = app.layout.notes_rows.iter().find(|(_, i)| app.notes.as_ref().unwrap().rows[*i].label == "Ideas").unwrap();
+        let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 3, row: y, modifiers: KeyModifiers::NONE };
+        app.handle_mouse(click);
+        assert_eq!(app.doc().name, "Ideas.md");
+        assert_eq!(app.focus, Focus::Editor);
+        let lines = screen(&mut app);
+        assert!(lines.iter().any(|l| l.contains("Ideas.md")), "listed under windows too");
+        let _ = fs::remove_dir_all(&root);
+    }
+
 }

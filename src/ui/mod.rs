@@ -129,7 +129,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     let sidebar_w = match (app.settings.sidebar && area.width >= 50, app.settings.notes_sidebar) {
         (false, _) => 0,
         // The notes tree needs room for nested names.
-        (true, true) => (area.width / 5).clamp(18, 36),
+        (true, true) => (area.width / 5).clamp(18, 36), // room for nested note names
         (true, false) => (area.width / 6).clamp(14, 28),
     };
     let [side, main] = Layout::horizontal([Constraint::Length(sidebar_w), Constraint::Min(1)]).areas(body);

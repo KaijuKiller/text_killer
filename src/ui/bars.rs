@@ -84,6 +84,7 @@ pub fn status(f: &mut Frame, app: &App, area: Rect) {
     let mode = match app.focus {
         Focus::Editor => "edit",
         Focus::Sidebar => "windows",
+        Focus::Notes => "notes",
         Focus::Command => "cmd",
     };
     segs.push((4, mode.into(), false));

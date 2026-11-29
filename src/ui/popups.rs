@@ -55,10 +55,11 @@ PAGE VIEW (off by default; Alt-P switches between the continuous view and
   Mouse wheel scrolls the spread, then turns pages. Page size: A4, Legal...
 
 NOTES (Alt-N; Options › Notes)  — a notebook of Markdown files in folders
-  Alt-N shows the notes tree / moves between tree and text / back to windows
+  The sidebar's notes section sits below the windows list; Alt-N jumps to it
+  and back to the text, F6 to the windows list. Folders start collapsed.
   Tree: Enter open (a folder opens its page)  Space/→ expand  ← collapse
         n new note  f new folder  r rename  m move  d delete (to .trash)
-        / search  w window list  Esc clear search / back to the text
+        / search  w windows list  Esc clear search / back to the text
   Alt-O follow the [[link]] under the cursor (creates the note if missing)
   Alt-X tick/untick a checkbox  - [ ]   Renaming updates [[links]] to it
   Notebook: ~/Documents/Notes by default;  /notes <folder> to change it

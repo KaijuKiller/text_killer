@@ -25,7 +25,10 @@ mod notes_mode;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Focus {
     Editor,
+    /// The windows list (open documents) in the sidebar.
     Sidebar,
+    /// The notes section of the sidebar.
+    Notes,
     Command,
 }
 
@@ -93,6 +96,9 @@ pub struct LayoutCache {
     pub sidebar: Rect,
     /// (screen row, document index)
     pub sidebar_rows: Vec<(u16, usize)>,
+    /// The notes section of the sidebar, and (screen row, tree row index).
+    pub notes_area: Rect,
+    pub notes_rows: Vec<(u16, usize)>,
     pub popup_list: Rect,
     pub cmd: Rect,
     /// Wrap width when the last frame used soft wrapping (wrap or page view).
@@ -131,8 +137,9 @@ pub struct App {
     pub notes: Option<crate::notes::Notebook>,
     /// The note a pending /noterename, /notemove or /notedel applies to.
     note_target: Option<PathBuf>,
-    /// Return focus to the notes tree after the command line closes.
-    return_to_sidebar: bool,
+    /// Where focus returns when the command line closes (the notes section
+    /// after a note command started from it).
+    return_focus: Option<Focus>,
     /// Page view Alt-P switches back to (the last one used; Auto at first).
     last_page_mode: PageMode,
 }
@@ -170,7 +177,7 @@ impl App {
             mouse_changed: false,
             notes: None,
             note_target: None,
-            return_to_sidebar: false,
+            return_focus: None,
             last_page_mode: PageMode::Auto,
         };
         if app.settings.page_mode != PageMode::Off {
@@ -183,8 +190,9 @@ impl App {
             app.new_doc(None);
         }
         app.active = 0;
-        if app.settings.notes_sidebar && app.notebook().is_none() {
-            app.settings.notes_sidebar = false;
+        // Show an existing notebook straight away (without creating one).
+        if app.settings.notes_sidebar && app.notes_root().is_dir() {
+            app.notebook();
         }
         app.msg(Level::Info, "Welcome to text_killer. F2/^P: menu · ^O: open · ^S: save · F1: help");
         app
@@ -570,7 +578,7 @@ impl App {
             Action::ToggleLineNumbers => self.settings.line_numbers = !self.settings.line_numbers,
             Action::ToggleSidebar => {
                 self.settings.sidebar = !self.settings.sidebar;
-                if !self.settings.sidebar && self.focus == Focus::Sidebar {
+                if !self.settings.sidebar && matches!(self.focus, Focus::Sidebar | Focus::Notes) {
                     self.focus = Focus::Editor;
                 }
             }
@@ -726,12 +734,10 @@ impl App {
                     self.settings.sidebar = true;
                     self.focus = Focus::Sidebar;
                     self.sidebar_sel = self.active;
-                    if self.settings.notes_sidebar {
-                        self.refresh_notes();
-                    }
                 }
             }
             Action::ToggleNotes => self.set_notes_sidebar(!self.settings.notes_sidebar),
+            Action::FocusNotes => self.focus_notes_section(),
             Action::NewNote => self.notes_action_new(false),
             Action::NewNoteFolder => self.notes_action_new(true),
             Action::RenameNote => self.notes_action_rename(),
@@ -744,7 +750,7 @@ impl App {
             Action::FollowLink => self.follow_link(),
             Action::OpenSelectedNote => {
                 // The same as Enter in the tree (a folder opens its page).
-                self.focus = Focus::Sidebar;
+                self.focus = Focus::Notes;
                 self.handle_notes_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
             }
             Action::NotesFolder => {
@@ -870,7 +876,7 @@ impl App {
         }
         match self.focus {
             Focus::Editor => self.handle_editor_key(key),
-            Focus::Sidebar if self.settings.notes_sidebar => self.handle_notes_key(key),
+            Focus::Notes => self.handle_notes_key(key),
             Focus::Sidebar => self.handle_sidebar_key(key),
             Focus::Command => self.handle_command_key(key),
         }
@@ -902,15 +908,10 @@ impl App {
             KeyCode::F(9) => Action::ToggleMouse,
             KeyCode::F(12) => Action::SaveAs,
             KeyCode::Char('p' | 'P') if alt && !ctrl => Action::TogglePageView,
-            // Alt-N: focus the notes tree; again to go back to the windows list.
+            // Alt-N: jump to the notes section; again to go back to the text.
             KeyCode::Char('n' | 'N') if alt && !ctrl => {
-                if self.settings.notes_sidebar && self.focus != Focus::Sidebar {
-                    self.settings.sidebar = true;
-                    self.focus = Focus::Sidebar;
-                    self.refresh_notes();
-                    return true;
-                }
-                Action::ToggleNotes
+                self.focus_notes();
+                return true;
             }
             KeyCode::PageDown if ctrl => Action::NextTab,
             KeyCode::PageUp if ctrl => Action::PrevTab,
@@ -969,14 +970,14 @@ impl App {
                 let text = self.cmdline.text.clone();
                 self.cmdline.push_history(&text);
                 self.cmdline.clear();
-                self.focus = if std::mem::take(&mut self.return_to_sidebar) { Focus::Sidebar } else { Focus::Editor };
+                self.focus = self.return_focus.take().unwrap_or(Focus::Editor);
                 self.follow_cursor = true;
                 self.execute(&text);
             }
             InputResult::Cancel => {
                 self.cmdline.clear();
                 self.note_target = None;
-                self.focus = if std::mem::take(&mut self.return_to_sidebar) { Focus::Sidebar } else { Focus::Editor };
+                self.focus = self.return_focus.take().unwrap_or(Focus::Editor);
                 if let Some(o) = self.search_origin.take() {
                     let d = self.doc_mut();
                     d.anchor = None;
@@ -1574,14 +1575,15 @@ impl App {
 
         match m.kind {
             MouseEventKind::Down(MouseButton::Left) => {
-                if inside(self.layout.sidebar) {
+                if inside(self.layout.notes_area) {
+                    match self.layout.notes_rows.iter().find(|(r, _)| *r == y) {
+                        Some(&(_, idx)) => self.notes_click(idx),
+                        None => self.focus_notes_section(),
+                    }
+                } else if inside(self.layout.sidebar) {
                     if let Some(&(_, idx)) = self.layout.sidebar_rows.iter().find(|(r, _)| *r == y) {
-                        if self.settings.notes_sidebar {
-                            self.notes_click(idx);
-                        } else {
-                            self.switch_to(idx);
-                            self.focus = Focus::Editor;
-                        }
+                        self.switch_to(idx);
+                        self.focus = Focus::Editor;
                     }
                 } else if inside(self.layout.editor) {
                     self.focus = Focus::Editor;
@@ -1619,7 +1621,7 @@ impl App {
             MouseEventKind::Up(_) => self.dragging = false,
             MouseEventKind::ScrollUp if !inside(self.layout.sidebar) => self.scroll_view(-3),
             MouseEventKind::ScrollDown if !inside(self.layout.sidebar) => self.scroll_view(3),
-            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if self.settings.notes_sidebar => {
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if inside(self.layout.notes_area) => {
                 if let Some(nb) = self.notes.as_mut() {
                     let last = nb.rows.len().saturating_sub(1);
                     nb.sel = if m.kind == MouseEventKind::ScrollUp { nb.sel.saturating_sub(3) } else { (nb.sel + 3).min(last) };
@@ -1644,22 +1646,20 @@ impl App {
     /// Opens the right-click menu for whatever is under (x, y).
     fn context_menu(&mut self, x: u16, y: u16) {
         let inside = |r: Rect| x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
-        let items = if inside(self.layout.sidebar) {
-            let row = self.layout.sidebar_rows.iter().find(|(r, _)| *r == y).map(|&(_, i)| i);
-            if self.settings.notes_sidebar {
-                if let (Some(i), Some(nb)) = (row, self.notes.as_mut()) {
-                    nb.sel = i;
+        let items = if inside(self.layout.notes_area) {
+            let row = self.layout.notes_rows.iter().find(|(r, _)| *r == y).map(|&(_, i)| i);
+            if let (Some(i), Some(nb)) = (row, self.notes.as_mut()) {
+                nb.sel = i;
+            }
+            self.focus_notes_section();
+            crate::menu::notes_context(row.is_some())
+        } else if inside(self.layout.sidebar) {
+            match self.layout.sidebar_rows.iter().find(|(r, _)| *r == y).map(|&(_, i)| i) {
+                Some(i) => {
+                    self.switch_to(i);
+                    crate::menu::window_context()
                 }
-                self.focus = Focus::Sidebar;
-                crate::menu::notes_context(row.is_some())
-            } else {
-                match row {
-                    Some(i) => {
-                        self.switch_to(i);
-                        crate::menu::window_context()
-                    }
-                    None => return,
-                }
+                None => return,
             }
         } else if inside(self.layout.editor) {
             self.focus = Focus::Editor;

@@ -341,6 +341,7 @@ FOCUS
   which one:
     edit      The text editor (normal state).
     windows   The sidebar window list (F6 toggles).
+    notes     The notes section of the sidebar (Alt+N toggles).
     cmd       The command/input line (Ctrl+L).
   Esc returns focus to the editor from the sidebar or command line.
 
@@ -716,9 +717,10 @@ MENU CONTENTS (shortcut shown on the right in the program)
     Tab width      > 2, 3, 4 or 8 columns
     Toggle tabs/spaces
   Notes (section 16)
-    [x] Show notes in the sidebar (Alt+N), New note, New folder, Rename,
-    Move to folder, Delete (to .trash), Search notes, Follow link under
-    cursor (Alt+O), Toggle checkbox (Alt+X), Choose notebook folder
+    Go to notes (Alt+N), [x] Show the notes section in the sidebar,
+    New note, New folder, Rename, Move to folder, Delete (to .trash),
+    Search notes, Follow link under cursor (Alt+O), Toggle checkbox
+    (Alt+X), Choose notebook folder
   Settings
     [ ] Remember theme across sessions
     [ ] Remember page view, layout & notes across sessions
@@ -1012,9 +1014,9 @@ COMMAND REFERENCE
 16. THE SIDEBAR: WINDOW LIST AND NOTES
 ==============================================================================
 
-The sidebar shows either the list of open documents (the window list,
-described first) or your notebook (notes mode, described after it).
-Alt+N switches between them.
+The sidebar has two sections: the open documents (the window list,
+described first) at the top, and your notebook (the notes section,
+described after it) below. F6 jumps to the window list, Alt+N to the notes.
 
 
 The sidebar on the left lists open documents, IRC-style:
@@ -1045,9 +1047,9 @@ SHOWING AND HIDING
   F5 hides or shows the sidebar. It also hides itself automatically when the
   terminal is narrower than 50 columns (section 22).
 
-NOTES MODE
-  Notes mode turns the sidebar into a notebook: a tree of notes that you
-  can nest as deeply as you like, for example
+THE NOTES SECTION
+  The notes section, below the window list, holds your notebook: a tree of
+  notes that you can nest as deeply as you like, for example
 
      ▾ Story
        ▾ Characters
@@ -1056,10 +1058,18 @@ NOTES MODE
        ▸ Places
      · Ideas
 
-  Press Alt+N (or Options > Notes > Show notes in the sidebar, or /notes) to
-  show it; Alt+N again moves between the tree and the text, and pressing it
-  while the tree has focus goes back to the window list. The sidebar is a
-  little wider in notes mode so nested names fit.
+  The notes are kept apart from your writing: they have their own section
+  and their own focus. Press Alt+N (or Options > Notes > Go to notes, or
+  /notes) to jump to the notes section, and Alt+N again to return to the
+  text; F6 jumps to the window list instead. Every folder starts collapsed.
+  A note you open becomes an ordinary window (tab) in the list above, so you
+  can edit it, switch away and come back like any document.
+
+  Until the notebook is first opened, the section is just a heading with
+  "M-n: open notebook". Options > Notes > Show the notes section (or
+  Options > View > Notes section in the sidebar) hides or shows it. The
+  window list takes the space it needs (up to 2/5 of the height) and the
+  notes get the rest; the sidebar is a little wider so nested names fit.
 
   HOW NOTES ARE STORED
   Every note is an ordinary Markdown (.md) file and every branch is a
@@ -1084,12 +1094,12 @@ NOTES MODE
 
   THE NOTEBOOK FOLDER
   By default the notebook is ~/Documents/Notes (or ~/Notes when there is no
-  Documents folder). It is created the first time notes mode is used.
+  Documents folder). It is created the first time you open the notebook.
   /notes <folder> (or Options > Notes > Choose notebook folder) uses another
   folder; relative paths are taken from the current directory. The folder is
   remembered across sessions when "Remember page view, layout & notes" is
-  on in Options > Settings (section 18), together with which branches were
-  open and whether the sidebar showed notes.
+  on in Options > Settings (section 18), together with whether the notes
+  section is shown. Folders always start collapsed.
 
   KEYBOARD (when the notes tree has focus)
   Up / Down, k / j     Move the highlight (PgUp / PgDn: 10 rows)
@@ -1107,8 +1117,9 @@ NOTES MODE
                        asks first)
   /                    Search notes
   ?                    List these keys in the status bar
-  w                    Back to the window list
+  w                    Jump to the window list
   Esc                  Clear a search; otherwise return to the editor
+  Alt+N                Return to the editor
   Tab                  Return to the editor
 
   New, rename, move and search open the command line with the command
@@ -1348,8 +1359,8 @@ SAVED SETTINGS (Options > Settings)
     [ ] Remember theme across sessions
     [ ] Remember page view, layout & notes across sessions
         (page view, page size, page scaling, wrap, line numbers, sidebar,
-        whitespace, mouse capture, and the notebook folder, its open
-        branches and whether the sidebar shows notes)
+        whitespace, mouse capture, the notebook folder and whether the
+        notes section is shown)
   Turning a switch on saves the current values immediately, and later
   changes are saved as you make them. Turning it off stops remembering that
   group (the file is removed when nothing is remembered). "Reset settings
@@ -2028,7 +2039,7 @@ THE SCREEN IS GARBLED AFTER A CRASH
  Alt+PgUp/PgDn     spread of pages (page view)
 
  NOTES (section 16)
- Alt+N     notes tree / back           Alt+O   follow [[link]]
+ Alt+N     notes section / back        Alt+O   follow [[link]]
  Alt+X     tick / untick checkbox      /note Folder/Name   new note
  In the tree: Enter open  n note  f folder  r rename  m move  d delete
               / search  Space/→ expand  ← collapse  w windows  ? keys

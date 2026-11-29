@@ -1,4 +1,5 @@
-//! Left-hand document list, styled like an IRC client's window/channel list.
+//! The left-hand sidebar: the open documents ("windows", styled like an IRC
+//! client's channel list) and, below them, the notes section.
 
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
@@ -10,9 +11,25 @@ use crate::app::{App, Focus};
 use crate::notes::RowKind;
 
 pub fn render(f: &mut Frame, app: &mut App, area: Rect) {
-    if app.settings.notes_sidebar && app.notes.is_some() {
-        return render_notes(f, app, area);
+    app.layout.notes_rows.clear();
+    app.layout.notes_area = Rect::default();
+    if !app.settings.notes_sidebar || area.height < 8 {
+        return render_windows(f, app, area);
     }
+    // Windows on top (sized to the open documents, at most 2/5 of the
+    // height), notes below. Before the notebook is opened the notes section
+    // is just a heading and a hint.
+    let h = area.height;
+    let wanted = app.docs.len() as u16 + 2;
+    let windows_h = if app.notes.is_some() { wanted.clamp(4, (h * 2 / 5).max(4)) } else { h - 3 };
+    let top = Rect { height: windows_h, ..area };
+    let bottom = Rect { y: area.y + windows_h, height: h - windows_h, ..area };
+    render_windows(f, app, top);
+    app.layout.notes_area = bottom;
+    render_notes(f, app, bottom);
+}
+
+fn render_windows(f: &mut Frame, app: &mut App, area: Rect) {
     let t = app.theme();
     let focused = app.focus == Focus::Sidebar && app.overlay.is_none();
     let title_style = if focused { t.sidebar_focus } else { t.prompt };
@@ -70,9 +87,20 @@ pub fn render(f: &mut Frame, app: &mut App, area: Rect) {
 /// The notebook as a folder tree (or a flat list of search results).
 fn render_notes(f: &mut Frame, app: &mut App, area: Rect) {
     let t = app.theme();
-    let focused = app.focus == Focus::Sidebar && app.overlay.is_none();
+    let focused = app.focus == Focus::Notes && app.overlay.is_none();
     let active_path = app.docs[app.active].path.clone();
-    let Some(nb) = app.notes.as_ref() else { return };
+    let Some(nb) = app.notes.as_ref() else {
+        let block = Block::new()
+            .borders(Borders::RIGHT)
+            .border_style(t.border)
+            .title(Line::from(Span::styled(" notes ", t.prompt)))
+            .style(t.sidebar.bg(t.bg));
+        let inner = block.inner(area);
+        f.render_widget(block, area);
+        let hint = Line::from(Span::styled(truncate("M-n: open notebook", inner.width as usize), t.sidebar_num.bg(t.bg)));
+        f.render_widget(Paragraph::new(hint), inner);
+        return;
+    };
     let title = match &nb.filter {
         Some(q) => format!(" search: {} ", truncate(q, (area.width as usize).saturating_sub(12))),
         None => " notes ".to_owned(),
@@ -93,8 +121,7 @@ fn render_notes(f: &mut Frame, app: &mut App, area: Rect) {
     let offset = if nb.sel >= list_rows { (nb.sel + 1 - list_rows).min(n.saturating_sub(list_rows)) } else { 0 };
     let plain = t.sidebar.bg(t.bg);
 
-    app.layout.sidebar_rows.clear();
-    let mut lines = Vec::new();
+        let mut lines = Vec::new();
     for (i, r) in nb.rows.iter().enumerate().skip(offset).take(list_rows) {
         let indent = "  ".repeat(r.depth.min(width.saturating_sub(4) / 2));
         let (icon, icon_style) = match r.kind {
@@ -122,7 +149,7 @@ fn render_notes(f: &mut Frame, app: &mut App, area: Rect) {
             Span::styled(name, style),
             Span::styled(" ".repeat(width.saturating_sub(used)), style),
         ]));
-        app.layout.sidebar_rows.push((inner.y + (i - offset) as u16, i));
+        app.layout.notes_rows.push((inner.y + (i - offset) as u16, i));
     }
     if n == 0 {
         let msg = if nb.filter.is_some() { "no matches (Esc)" } else { "empty: press n" };
@@ -132,7 +159,7 @@ fn render_notes(f: &mut Frame, app: &mut App, area: Rect) {
         lines.push(Line::from(""));
     }
     if list_rows < rows {
-        let hint = if focused { "⏎ n f r m d / ?" } else { "M-n · F6" };
+        let hint = if focused { "⏎ n f r m d / ?" } else { "M-n" };
         lines.push(Line::from(Span::styled(truncate(hint, width), t.sidebar_num.bg(t.bg))));
     }
     f.render_widget(Paragraph::new(lines).style(plain), inner);
