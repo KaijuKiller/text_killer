@@ -33,8 +33,10 @@ def sh(*cmd) -> str:
 
 
 def runtime_crates():
-    out = sh("cargo", "tree", "-e", "normal,no-proc-macro", "--target", "all", "--prefix", "none",
-             "--format", "{p}|{l}")
+    # --color never: with colour (e.g. CARGO_TERM_COLOR=always in CI) the
+    # "(*)" marker for already-listed crates is wrapped in escape codes.
+    out = sh("cargo", "tree", "--color", "never", "-e", "normal,no-proc-macro", "--target", "all",
+             "--prefix", "none", "--format", "{p}|{l}")
     crates = {}
     for line in out.splitlines():
         line = line.replace(" (*)", "").strip()
