@@ -218,8 +218,14 @@ jobs:
         if: matrix.archimg == ''
         run: |
           set -euo pipefail
-          tar --zstd -tf "text_killer-bin-${V}-1-${{ matrix.pac }}.pkg.tar.zst" | grep -qx usr/bin/text_killer
-          tar --zstd -xOf "text_killer-bin-${V}-1-${{ matrix.pac }}.pkg.tar.zst" .PKGINFO | grep -qx "arch = ${{ matrix.pac }}"
+          # Read everything first: `tar | grep -q` fails under pipefail when
+          # grep stops early and tar can't finish writing.
+          pkg="text_killer-bin-${V}-1-${{ matrix.pac }}.pkg.tar.zst"
+          files=$(tar --zstd -tf "$pkg")
+          info=$(tar --zstd -xOf "$pkg" .PKGINFO)
+          grep -qx usr/bin/text_killer <<< "$files"
+          grep -qx "arch = ${{ matrix.pac }}" <<< "$info"
+          grep -qx .INSTALL <<< "$files"
       - name: Portable tarball and install.sh
         run: |
           set -euo pipefail
