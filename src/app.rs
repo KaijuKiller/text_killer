@@ -99,6 +99,9 @@ pub struct LayoutCache {
     /// The notes section of the sidebar, and (screen row, tree row index).
     pub notes_area: Rect,
     pub notes_rows: Vec<(u16, usize)>,
+    /// Screen rows of the two section headings (click to fold / unfold).
+    pub windows_heading: Option<u16>,
+    pub notes_heading: Option<u16>,
     pub popup_list: Rect,
     pub cmd: Rect,
     /// Wrap width when the last frame used soft wrapping (wrap or page view).
@@ -493,6 +496,8 @@ impl App {
                 | Action::ToggleWhitespace
                 | Action::ToggleMouse
                 | Action::ToggleNotes
+                | Action::CollapseWindows
+                | Action::CollapseNotes
         );
         if (theme_change && self.settings.remember_theme) || (layout_change && self.settings.remember_layout) {
             if let Err(e) = self.settings.save() {
@@ -560,14 +565,13 @@ impl App {
                     self.msg(Level::Info, format!("-!- copied {n} line(s)"));
                 }
             }
-            Action::Paste => {
-                let t = self.clipboard.text.clone();
-                if t.is_empty() {
-                    self.msg(Level::Warn, "-!- clipboard is empty (terminal paste also works)");
-                } else {
+            Action::Paste => match self.clipboard.get() {
+                crate::clipboard::Paste::Text(t) => {
+                    self.follow_cursor = true;
                     self.doc_mut().insert_text(&t);
                 }
-            }
+                crate::clipboard::Paste::Empty(why) => self.msg(Level::Warn, format!("-!- nothing to paste: {why}")),
+            },
             Action::SelectAll => self.doc_mut().select_all(),
             Action::Find => self.prompt("/find ", true),
             Action::FindNext => self.find_next(false),
@@ -732,12 +736,28 @@ impl App {
                     self.focus = Focus::Editor;
                 } else {
                     self.settings.sidebar = true;
+                    self.settings.windows_collapsed = false;
                     self.focus = Focus::Sidebar;
                     self.sidebar_sel = self.active;
                 }
             }
             Action::ToggleNotes => self.set_notes_sidebar(!self.settings.notes_sidebar),
             Action::FocusNotes => self.focus_notes_section(),
+            Action::CollapseWindows => {
+                let c = !self.settings.windows_collapsed;
+                self.settings.windows_collapsed = c;
+                let s = if c { "collapsed (c, or click its heading, to expand)" } else { "expanded" };
+                self.msg(Level::Info, format!("-!- windows list {s}"));
+            }
+            Action::CollapseNotes => {
+                let c = !self.settings.notes_collapsed;
+                self.settings.notes_collapsed = c;
+                if !c {
+                    self.settings.notes_sidebar = true;
+                }
+                let s = if c { "collapsed (c, or click its heading, to expand)" } else { "expanded" };
+                self.msg(Level::Info, format!("-!- notes section {s}"));
+            }
             Action::NewNote => self.notes_action_new(false),
             Action::NewNoteFolder => self.notes_action_new(true),
             Action::RenameNote => self.notes_action_rename(),
@@ -785,6 +805,8 @@ impl App {
             remember_theme: self.settings.remember_theme,
             remember_layout: self.settings.remember_layout,
             notes_sidebar: self.settings.notes_sidebar,
+            windows_collapsed: self.settings.windows_collapsed,
+            notes_collapsed: self.settings.notes_collapsed,
         }
     }
 
@@ -936,7 +958,17 @@ impl App {
 
     fn handle_sidebar_key(&mut self, key: KeyEvent) {
         let n = self.docs.len();
+        if self.settings.windows_collapsed {
+            // Folded to its heading: unfold, or leave.
+            match key.code {
+                KeyCode::Char('c') | KeyCode::Enter | KeyCode::Char(' ') | KeyCode::Right => self.run(Action::CollapseWindows),
+                KeyCode::Esc | KeyCode::Tab | KeyCode::Left => self.focus = Focus::Editor,
+                _ => {}
+            }
+            return;
+        }
         match key.code {
+            KeyCode::Char('c') => self.run(Action::CollapseWindows),
             KeyCode::Up | KeyCode::Char('k') => self.sidebar_sel = self.sidebar_sel.saturating_sub(1),
             KeyCode::Down | KeyCode::Char('j') => self.sidebar_sel = (self.sidebar_sel + 1).min(n - 1),
             KeyCode::Home => self.sidebar_sel = 0,
@@ -1575,7 +1607,15 @@ impl App {
 
         match m.kind {
             MouseEventKind::Down(MouseButton::Left) => {
-                if inside(self.layout.notes_area) {
+                if inside(self.layout.sidebar) && self.layout.windows_heading == Some(y) {
+                    self.run(Action::CollapseWindows);
+                } else if inside(self.layout.sidebar) && self.layout.notes_heading == Some(y) {
+                    if self.notes.is_some() {
+                        self.run(Action::CollapseNotes);
+                    } else {
+                        self.focus_notes_section();
+                    }
+                } else if inside(self.layout.notes_area) {
                     match self.layout.notes_rows.iter().find(|(r, _)| *r == y) {
                         Some(&(_, idx)) => self.notes_click(idx),
                         None => self.focus_notes_section(),

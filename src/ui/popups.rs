@@ -17,10 +17,11 @@ FILES & WINDOWS
   ^N new          ^O open (file browser)   ^S save      F12 / ^Alt-S save as
   ^W close tab    ^Q quit                  F2 / ^P options menu
   Alt-1..9 jump to window   Alt-←/→ or ^PgUp/^PgDn cycle windows
-  F6 focus window list (↑↓ Enter, Del closes, n new, o open)
+  F6 focus window list (↑↓ Enter, Del closes, n new, o open, c collapse)
 
 EDITING
   ^Z undo   ^Y / ^Shift-Z redo   ^X cut (line if no selection)   ^C copy   ^V paste
+  (copy and paste work with other programs; Linux needs wl-clipboard or xclip)
   ^A select all   Shift+move select   ^Space select word   double-click word
   ^← ^→ word   Home smart-home   ^Home ^End document   PgUp PgDn page
   ^Backspace / ^Del delete word   Ins overwrite   Tab / Shift-Tab indent
@@ -57,6 +58,7 @@ PAGE VIEW (off by default; Alt-P switches between the continuous view and
 NOTES (Alt-N; Options › Notes)  — a notebook of Markdown files in folders
   The sidebar's notes section sits below the windows list; Alt-N jumps to it
   and back to the text, F6 to the windows list. Folders start collapsed.
+  c (or a click on its heading) collapses / expands a whole section.
   Tree: Enter open (a folder opens its page)  Space/→ expand  ← collapse
         n new note  f new folder  r rename  m move  d delete (to .trash)
         / search  w windows list  Esc clear search / back to the text

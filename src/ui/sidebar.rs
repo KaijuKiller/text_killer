@@ -13,15 +13,27 @@ use crate::notes::RowKind;
 pub fn render(f: &mut Frame, app: &mut App, area: Rect) {
     app.layout.notes_rows.clear();
     app.layout.notes_area = Rect::default();
+    app.layout.windows_heading = None;
+    app.layout.notes_heading = None;
     if !app.settings.notes_sidebar || area.height < 8 {
         return render_windows(f, app, area);
     }
     // Windows on top (sized to the open documents, at most 2/5 of the
     // height), notes below. Before the notebook is opened the notes section
-    // is just a heading and a hint.
+    // is just a heading and a hint. A collapsed section is one heading line
+    // and the other takes the room.
     let h = area.height;
     let wanted = app.docs.len() as u16 + 2;
-    let windows_h = if app.notes.is_some() { wanted.clamp(4, (h * 2 / 5).max(4)) } else { h - 3 };
+    let (wc, nc) = (app.settings.windows_collapsed, app.settings.notes_collapsed && app.notes.is_some());
+    let windows_h = if wc {
+        1
+    } else if nc {
+        h - 1
+    } else if app.notes.is_some() {
+        wanted.clamp(4, (h * 2 / 5).max(4))
+    } else {
+        h - 3
+    };
     let top = Rect { height: windows_h, ..area };
     let bottom = Rect { y: area.y + windows_h, height: h - windows_h, ..area };
     render_windows(f, app, top);
@@ -33,13 +45,20 @@ fn render_windows(f: &mut Frame, app: &mut App, area: Rect) {
     let t = app.theme();
     let focused = app.focus == Focus::Sidebar && app.overlay.is_none();
     let title_style = if focused { t.sidebar_focus } else { t.prompt };
+    let collapsed = app.settings.windows_collapsed;
+    let title = if collapsed { format!(" ▸ windows ({}) ", app.docs.len()) } else { " ▾ windows ".to_owned() };
     let block = Block::new()
         .borders(Borders::RIGHT)
         .border_style(t.border)
-        .title(Line::from(Span::styled(" windows ", title_style)))
+        .title(Line::from(Span::styled(title, title_style)))
         .style(t.sidebar.bg(t.bg));
     let inner = block.inner(area);
     f.render_widget(block, area);
+    app.layout.windows_heading = Some(area.y);
+    app.layout.sidebar_rows.clear();
+    if collapsed {
+        return;
+    }
 
     let width = inner.width as usize;
     let rows = inner.height as usize;
@@ -49,7 +68,6 @@ fn render_windows(f: &mut Frame, app: &mut App, area: Rect) {
     let focus_idx = if focused { app.sidebar_sel } else { app.active };
     let offset = if focus_idx >= list_rows { focus_idx + 1 - list_rows } else { 0 };
 
-    app.layout.sidebar_rows.clear();
     let mut lines = Vec::new();
     for (i, d) in app.docs.iter().enumerate().skip(offset).take(list_rows) {
         let num = format!("{:>2}.", i + 1);
@@ -78,7 +96,7 @@ fn render_windows(f: &mut Frame, app: &mut App, area: Rect) {
         lines.push(Line::from(""));
     }
     if list_rows < rows {
-        let hint = if focused { "↑↓ ⏎ del n o" } else { "F6 · M-1..9" };
+        let hint = if focused { "↑↓ ⏎ del n o c" } else { "F6 · M-1..9" };
         lines.push(Line::from(Span::styled(truncate(hint, width), t.sidebar_num.bg(t.bg))));
     }
     f.render_widget(Paragraph::new(lines).style(t.sidebar.bg(t.bg)), inner);
@@ -89,11 +107,12 @@ fn render_notes(f: &mut Frame, app: &mut App, area: Rect) {
     let t = app.theme();
     let focused = app.focus == Focus::Notes && app.overlay.is_none();
     let active_path = app.docs[app.active].path.clone();
+    app.layout.notes_heading = Some(area.y);
     let Some(nb) = app.notes.as_ref() else {
         let block = Block::new()
             .borders(Borders::RIGHT)
             .border_style(t.border)
-            .title(Line::from(Span::styled(" notes ", t.prompt)))
+            .title(Line::from(Span::styled(" ▸ notes ", t.prompt)))
             .style(t.sidebar.bg(t.bg));
         let inner = block.inner(area);
         f.render_widget(block, area);
@@ -101,9 +120,11 @@ fn render_notes(f: &mut Frame, app: &mut App, area: Rect) {
         f.render_widget(Paragraph::new(hint), inner);
         return;
     };
+    let collapsed = app.settings.notes_collapsed;
     let title = match &nb.filter {
-        Some(q) => format!(" search: {} ", truncate(q, (area.width as usize).saturating_sub(12))),
-        None => " notes ".to_owned(),
+        _ if collapsed => " ▸ notes ".to_owned(),
+        Some(q) => format!(" ▾ search: {} ", truncate(q, (area.width as usize).saturating_sub(14))),
+        None => " ▾ notes ".to_owned(),
     };
     let block = Block::new()
         .borders(Borders::RIGHT)
@@ -112,6 +133,9 @@ fn render_notes(f: &mut Frame, app: &mut App, area: Rect) {
         .style(t.sidebar.bg(t.bg));
     let inner = block.inner(area);
     f.render_widget(block, area);
+    if collapsed {
+        return;
+    }
 
     let width = inner.width as usize;
     let rows = inner.height as usize;
@@ -159,7 +183,7 @@ fn render_notes(f: &mut Frame, app: &mut App, area: Rect) {
         lines.push(Line::from(""));
     }
     if list_rows < rows {
-        let hint = if focused { "⏎ n f r m d / ?" } else { "M-n" };
+        let hint = if focused { "⏎ n f r m d c / ?" } else { "M-n" };
         lines.push(Line::from(Span::styled(truncate(hint, width), t.sidebar_num.bg(t.bg))));
     }
     f.render_widget(Paragraph::new(lines).style(plain), inner);

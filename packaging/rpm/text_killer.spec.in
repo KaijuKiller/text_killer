@@ -14,6 +14,8 @@ Source2:        text_killer.desktop
 Source3:        MANUAL.txt
 Source4:        LICENSE
 Source5:        THIRD-PARTY-LICENSES.txt
+# Helpers for copy and paste with other programs (optional).
+Recommends:     (wl-clipboard or xclip or xsel)
 
 %description
 text_killer is a terminal text editor with an IRC-client look. It shows

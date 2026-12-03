@@ -242,7 +242,10 @@ def build_deb(work: Path):
             root / "DEBIAN/control",
             f"Package: text-killer\nVersion: {VERSION}\nArchitecture: {arch}\n"
             f"Maintainer: kaiju_killer <text_killer@localhost>\nInstalled-Size: {size_kb}\n"
-            f"Section: editors\nPriority: optional\nDescription: {SUMMARY}\n{long_desc}\n",
+            f"Section: editors\nPriority: optional\n"
+            # Helpers for copy and paste with other programs (optional).
+            f"Recommends: wl-clipboard | xclip | xsel\n"
+            f"Description: {SUMMARY}\n{long_desc}\n",
         )
         write(root / "DEBIAN/postinst", "#!/bin/sh\nset -e\n" + STALE_CHECK +
               'case "$1" in\n  configure) tk_stale_copy_check ;;\nesac\nexit 0\n', 0o755)

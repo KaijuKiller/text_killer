@@ -81,6 +81,7 @@ impl App {
     /// notebook, created on first use).
     pub(super) fn focus_notes_section(&mut self) {
         self.settings.notes_sidebar = true;
+        self.settings.notes_collapsed = false;
         self.settings.sidebar = true;
         let first = self.notes.is_none();
         let Some(nb) = self.notebook() else { return };
@@ -274,6 +275,21 @@ impl App {
 
     /// Keys for the notes tree. `?` lists them.
     pub(super) fn handle_notes_key(&mut self, key: KeyEvent) {
+        if self.settings.notes_collapsed {
+            // Folded to its heading: unfold, or leave.
+            match key.code {
+                KeyCode::Char('c') | KeyCode::Enter | KeyCode::Char(' ') | KeyCode::Right => {
+                    self.run(crate::menu::Action::CollapseNotes)
+                }
+                KeyCode::Char('w') => {
+                    self.focus = Focus::Sidebar;
+                    self.sidebar_sel = self.active;
+                }
+                KeyCode::Esc | KeyCode::Tab | KeyCode::Left => self.focus = Focus::Editor,
+                _ => {}
+            }
+            return;
+        }
         let Some(nb) = self.notebook() else {
             self.focus = Focus::Editor;
             return;
@@ -328,6 +344,7 @@ impl App {
                 },
                 None => self.notes_action_new(false),
             },
+            KeyCode::Char('c') => self.run(crate::menu::Action::CollapseNotes),
             KeyCode::Char('n' | 'a') => self.notes_action_new(false),
             KeyCode::Char('f') => self.notes_action_new(true),
             KeyCode::Char('r') | KeyCode::F(2) => self.notes_action_rename(),
@@ -344,7 +361,7 @@ impl App {
             }
             KeyCode::Char('?') => self.msg(
                 Level::Info,
-                "notes: ⏎ open  space/→ expand  ← collapse  n new note  f folder  r rename  m move  d delete  / search  w open documents",
+                "notes: ⏎ open  space/→ expand  ← collapse  n new note  f folder  r rename  m move  d delete  / search  c collapse  w open documents",
             ),
             KeyCode::Esc if nb.filter.is_some() => {
                 nb.set_filter(None);
@@ -616,6 +633,58 @@ mod tests {
         assert_eq!(app.focus, Focus::Editor);
         let lines = screen(&mut app);
         assert!(lines.iter().any(|l| l.contains("Ideas.md")), "listed under windows too");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+
+    #[test]
+    fn sections_collapse_and_expand() {
+        use ratatui::backend::TestBackend;
+        let root = std::env::temp_dir().join(format!("tk-notes-fold-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("Story")).unwrap();
+        fs::write(root.join("Ideas.md"), "# Ideas\n").unwrap();
+        let mut app = App::new(&[]);
+        app.settings.notes_dir = Some(root.clone());
+        app.focus_notes_section();
+        let mut term = ratatui::Terminal::new(TestBackend::new(100, 24)).unwrap();
+        let mut screen = |app: &mut App| {
+            term.draw(|f| crate::ui::draw(f, app)).unwrap();
+            let b = term.backend().buffer().clone();
+            (0..24).map(|y| (0..30).map(|x| b[(x, y)].symbol().to_owned()).collect::<String>()).collect::<Vec<_>>()
+        };
+        let key = |c| KeyEvent::new(c, KeyModifiers::NONE);
+        let lines = screen(&mut app);
+        assert!(lines.iter().any(|l| l.contains("▾ windows")) && lines.iter().any(|l| l.contains("▾ notes")));
+
+        // Clicking the windows heading folds it to one line (with a count).
+        let y = app.layout.windows_heading.unwrap();
+        app.handle_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 3, row: y, modifiers: KeyModifiers::NONE });
+        assert!(app.settings.windows_collapsed);
+        let lines = screen(&mut app);
+        assert!(lines.iter().any(|l| l.contains("▸ windows (1)")));
+        assert!(!lines[1..22].iter().any(|l| l.contains("1.#untitled")), "its rows are hidden");
+        assert!(app.layout.sidebar_rows.is_empty());
+        assert_eq!(app.layout.notes_heading, Some(app.layout.windows_heading.unwrap() + 1), "notes move up");
+
+        // `c` in the notes section folds it too; both can be folded.
+        app.focus = Focus::Notes;
+        app.handle_key(key(KeyCode::Char('c')));
+        assert!(app.settings.notes_collapsed);
+        let lines = screen(&mut app);
+        assert!(lines.iter().any(|l| l.contains("▸ notes")) && !lines.iter().any(|l| l.contains("Ideas")));
+        // While folded, Enter unfolds instead of opening anything.
+        app.handle_key(key(KeyCode::Enter));
+        assert!(!app.settings.notes_collapsed);
+        assert_eq!(app.docs.len(), 1);
+
+        // F6 unfolds the windows list it jumps to; Alt-N likewise the notes.
+        app.handle_key(key(KeyCode::Char('c')));
+        app.handle_key(key(KeyCode::Esc));
+        app.handle_key(key(KeyCode::F(6)));
+        assert!(!app.settings.windows_collapsed && app.focus == Focus::Sidebar);
+        app.handle_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
+        assert!(!app.settings.notes_collapsed && app.focus == Focus::Notes);
         let _ = fs::remove_dir_all(&root);
     }
 

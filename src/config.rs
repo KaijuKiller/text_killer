@@ -126,6 +126,9 @@ pub struct Settings {
     pub remember_layout: bool,
     /// The sidebar shows the notes section below the open documents.
     pub notes_sidebar: bool,
+    /// Sidebar sections folded down to their heading.
+    pub windows_collapsed: bool,
+    pub notes_collapsed: bool,
     /// Notebook folder; None uses [`crate::notes::default_root`].
     pub notes_dir: Option<PathBuf>,
 }
@@ -145,6 +148,8 @@ impl Default for Settings {
             remember_theme: false,
             remember_layout: false,
             notes_sidebar: true,
+            windows_collapsed: false,
+            notes_collapsed: false,
             notes_dir: None,
         }
     }
@@ -212,6 +217,8 @@ impl Settings {
                 "whitespace" => self.whitespace = parse_bool(&v).unwrap_or(self.whitespace),
                 "mouse" => self.mouse = parse_bool(&v).unwrap_or(self.mouse),
                 "notes_sidebar" => self.notes_sidebar = parse_bool(&v).unwrap_or(self.notes_sidebar),
+                "windows_collapsed" => self.windows_collapsed = parse_bool(&v).unwrap_or(self.windows_collapsed),
+                "notes_collapsed" => self.notes_collapsed = parse_bool(&v).unwrap_or(self.notes_collapsed),
                 "notes_dir" if !v.is_empty() => self.notes_dir = Some(PathBuf::from(v)),
                 _ => {}
             }
@@ -238,6 +245,8 @@ impl Settings {
             s.push_str(&format!("whitespace = {}\n", self.whitespace));
             s.push_str(&format!("mouse = {}\n", self.mouse));
             s.push_str(&format!("notes_sidebar = {}\n", self.notes_sidebar));
+            s.push_str(&format!("windows_collapsed = {}\n", self.windows_collapsed));
+            s.push_str(&format!("notes_collapsed = {}\n", self.notes_collapsed));
             if let Some(d) = &self.notes_dir {
                 s.push_str(&format!("notes_dir = {}\n", d.display()));
             }
@@ -317,10 +326,11 @@ mod tests {
         // The notebook folder and its open branches are part of the layout.
         s.notes_dir = Some(PathBuf::from("/home/x/My Notes"));
         s.notes_sidebar = true;
+        s.notes_collapsed = true;
         let mut w = Settings::default();
         w.apply(&s.serialize());
         assert_eq!(w.notes_dir.as_deref(), Some(std::path::Path::new("/home/x/My Notes")));
-        assert!(w.notes_sidebar);
+        assert!(w.notes_sidebar && w.notes_collapsed && !w.windows_collapsed);
     }
 
     #[test]

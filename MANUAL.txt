@@ -455,24 +455,41 @@ CLIPBOARD
                         entire current line, including its line break.
   Ctrl+X, Shift+Delete  Cut the selection. With nothing selected, cuts the
                         whole current line.
-  Ctrl+V, Shift+Insert  Paste the editor's internal clipboard at the cursor
-                        (replacing any selection).
+  Ctrl+V, Shift+Insert  Paste at the cursor (replacing any selection): text
+                        copied in another program, or else what you last
+                        cut or copied in text_killer.
 
-  Pasting from your desktop: use your terminal's own paste command (often
-  Ctrl+Shift+V, Cmd+V, or right-click > Paste). text_killer turns on
-  "bracketed paste" mode, so pasted text arrives as one block and is inserted
-  exactly as written, without triggering auto-indent. Windows-style line
-  breaks in pasted text are converted.
+  THE SYSTEM CLIPBOARD
+  Copies and cuts also go to your desktop's clipboard, and Ctrl+V (and Paste
+  in the right-click menu) reads it, so text moves both ways between
+  text_killer and other programs. This uses the platform's own clipboard
+  helper:
+    Linux (Wayland)   wl-copy / wl-paste, package "wl-clipboard"
+    Linux (X11)       xclip, or xsel
+    macOS             pbcopy / pbpaste (built in)
+    Windows           PowerShell (built in)
+  On Linux the helper may need installing, e.g. on Arch / EndeavourOS
+  "sudo pacman -S wl-clipboard" (Wayland, the default on KDE Plasma and
+  GNOME) or "sudo pacman -S xclip" (X11); on Debian / Ubuntu "sudo apt
+  install wl-clipboard" or "xclip". The .deb and .rpm packages recommend
+  them and the Arch package lists them as optional. Without a helper,
+  Ctrl+V says what to install and pastes only text_killer's own copies.
+  Over SSH there is no desktop clipboard: use the terminal's paste.
 
-  Copying to your desktop: copies and cuts are also sent to the terminal's
-  system clipboard using the OSC 52 escape sequence. This works in many
-  modern terminals (kitty, WezTerm, iTerm2, Alacritty, Windows Terminal,
-  recent xterm, and tmux with "set -g set-clipboard on"), including over SSH.
-  Copies over 100,000 bytes are kept only in the internal clipboard. Turn
-  OSC 52 off from Options > View > "Toggle OSC52 clipboard".
+  If you copy something in another program after copying in text_killer,
+  Ctrl+V pastes the newer text from the other program.
 
-  Note: Ctrl+V pastes only the internal clipboard. The program cannot read
-  your system clipboard directly; use the terminal's paste instead.
+  Your terminal's own paste command (often Ctrl+Shift+V, Cmd+V, or
+  right-click > Paste with mouse capture off) always works too. text_killer
+  turns on "bracketed paste" mode, so pasted text arrives as one block and
+  is inserted exactly as written, without triggering auto-indent.
+  Windows-style line breaks in pasted text are converted.
+
+  Copies are also sent to the terminal itself using the OSC 52 escape
+  sequence, which works in many modern terminals (kitty, WezTerm, iTerm2,
+  Alacritty, Windows Terminal, recent xterm, and tmux with "set -g
+  set-clipboard on"), including over SSH. Copies over 100,000 bytes skip
+  OSC 52. Turn it off from Options > View > "Toggle OSC52 clipboard".
 
 
 ==============================================================================
@@ -1038,6 +1055,7 @@ KEYBOARD (after pressing F6)
   Delete, d, x         Close the highlighted window (asks if unsaved)
   n                    New document
   o                    Open file browser
+  c                    Collapse / expand the window list (see below)
   Esc, Tab, Left, F6   Return to the editor
 
 MOUSE
@@ -1058,6 +1076,16 @@ THE NOTES SECTION
          · Character 2
        ▸ Places
      · Ideas
+
+  COLLAPSING SECTIONS
+  Each section's heading shows ▾ when open and ▸ when collapsed. Click a
+  heading, or press c while that section has focus, to collapse it to its
+  heading line ("▸ windows (3)" shows how many are open); the other section
+  takes the room. Both can be collapsed. Enter, Space, Right or c on a
+  collapsed section opens it again, and F6 / Alt+N open the section they
+  jump to. The same switches are in Options > View ("Collapse the windows
+  list", "Collapse the notes section"); they are remembered with "Remember
+  page view, layout & notes". F5 still hides the whole sidebar.
 
   The notes are kept apart from your writing: they have their own section
   and their own focus. Press Alt+N (or Options > Notes > Go to notes, or
@@ -1117,6 +1145,7 @@ THE NOTES SECTION
   d, Delete            Delete it (moves it to the notebook's .trash folder;
                        asks first)
   /                    Search notes
+  c                    Collapse / expand the notes section
   ?                    List these keys in the status bar
   w                    Jump to the window list
   Esc                  Clear a search; otherwise return to the editor
@@ -1223,10 +1252,10 @@ RIGHT-CLICK MENU
                      Delete, Search, Show open documents.
   Click an item, or use Up/Down and Enter; Esc or a click elsewhere closes
   it, and a right-click elsewhere opens it there instead.
-  Paste inserts what was last cut or copied in text_killer. To paste from
-  other programs use your terminal's paste (often Ctrl+Shift+V or
-  Cmd+V), which works at any time. The menu needs mouse capture (F9); with
-  capture off, the terminal's own right-click menu appears instead.
+  Paste inserts text copied in another program, or else what was last cut
+  or copied in text_killer (section 7, "The system clipboard"). The menu
+  needs mouse capture (F9); with capture off, the terminal's own right-click
+  menu appears instead.
 
 Overlays: see sections 12 (menu) and 13 (file browser). In the help and log
 viewers the wheel scrolls and a click closes them.

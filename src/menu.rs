@@ -21,6 +21,8 @@ pub struct MenuCtx {
     pub remember_theme: bool,
     pub remember_layout: bool,
     pub notes_sidebar: bool,
+    pub windows_collapsed: bool,
+    pub notes_collapsed: bool,
 }
 
 const ON: &str = "● ";
@@ -87,6 +89,8 @@ pub enum Action {
     FocusCommand,
     ToggleNotes,
     FocusNotes,
+    CollapseWindows,
+    CollapseNotes,
     NewNote,
     NewNoteFolder,
     RenameNote,
@@ -243,6 +247,8 @@ pub fn items(s: SubMenu, ctx: MenuCtx) -> Vec<MenuItem> {
             item("Toggle line numbers", "F4", A::ToggleLineNumbers),
             item("Toggle sidebar", "F5", A::ToggleSidebar),
             item(format!("{}Notes section in the sidebar", check(ctx.notes_sidebar)), "", A::ToggleNotes),
+            item(format!("{}Collapse the windows list", check(ctx.windows_collapsed)), "c", A::CollapseWindows),
+            item(format!("{}Collapse the notes section", check(ctx.notes_collapsed)), "c", A::CollapseNotes),
             item("Toggle whitespace", "F7", A::ToggleWhitespace),
             item("Next theme", "F8", A::NextTheme),
             item("Toggle mouse capture", "F9", A::ToggleMouse),
@@ -527,6 +533,8 @@ mod tests {
             remember_theme: false,
             remember_layout: false,
             notes_sidebar: false,
+            windows_collapsed: false,
+            notes_collapsed: false,
         }
     }
 

@@ -8,6 +8,8 @@ pkgdesc="Terminal text editor with an IRC-style interface, page view and office 
 arch=('x86_64' 'aarch64')
 license=('MIT')
 provides=('text_killer')
+optdepends=('wl-clipboard: copy and paste with other programs (Wayland)'
+            'xclip: copy and paste with other programs (X11)')
 conflicts=('text_killer')
 options=('!strip' '!debug')
 install=text_killer.install
