@@ -701,7 +701,7 @@ dependencies = [
 
 [[package]]
 name = "text_killer"
-version = "1.4.1"
+version = "1.4.2"
 dependencies = [
  "ratatui",
  "unicode-width",

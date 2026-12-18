@@ -24,17 +24,21 @@ fi
 bin="$prefix/bin/text_killer"
 man="$prefix/share/man/man1/text_killer.1"
 desktop="$prefix/share/applications/text_killer.desktop"
+icon="$prefix/share/icons/hicolor/scalable/apps/text_killer.svg"
 doc="$prefix/share/doc/text_killer"
 if [ "$action" = uninstall ]; then
-  $sudo rm -f "$bin" "$man" "$desktop"
+  $sudo rm -f "$bin" "$man" "$desktop" "$icon"
   $sudo rm -rf "$doc"
   echo "text_killer removed from $prefix"
   exit 0
 fi
-$sudo mkdir -p "$prefix/bin" "$prefix/share/man/man1" "$prefix/share/applications" "$doc"
+$sudo mkdir -p "$prefix/bin" "$prefix/share/man/man1" "$prefix/share/applications" "$doc" "$(dirname "$icon")"
 $sudo install -m 755 "$here/text_killer" "$bin"
 $sudo install -m 644 "$here/text_killer.1" "$man"
 $sudo install -m 644 "$here/text_killer.desktop" "$desktop"
+$sudo install -m 644 "$here/text_killer.svg" "$icon"
+# Let menus pick up the new icon now (harmless if the tool is missing).
+$sudo gtk-update-icon-cache -q -t "$prefix/share/icons/hicolor" 2>/dev/null || true
 $sudo install -m 644 "$here/MANUAL.txt" "$here/LICENSE" "$here/THIRD-PARTY-LICENSES.txt" "$doc/"
 echo "text_killer installed to $bin"
 # A copy from a .deb/.rpm/Arch package lives in /usr/bin. This one comes

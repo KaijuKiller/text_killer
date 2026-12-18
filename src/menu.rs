@@ -550,7 +550,7 @@ mod tests {
         assert_eq!(m.selected(), 2);
         assert!(m.items[2].label.starts_with(ON));
         m.refresh(ctx(0));
-        assert_eq!(m.items[0].label, "● Crimson");
+        assert_eq!(m.items[0].label, "● Entropy");
         m.set_selected(0);
         assert!(m.jump_to_letter('m'));
         assert_eq!(m.items[m.selected()].label.trim(), "Midnight");

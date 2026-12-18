@@ -43,7 +43,7 @@ SEARCH
 VIEW
   F4 line numbers  F5 window list  F7 whitespace  F8 next theme  F9 mouse
   Right-click: menu with cut, copy, paste… (text, window list, notes tree)
-  Options › View › Theme picks a theme (Crimson is the default)
+  Options › View › Theme picks a theme (Entropy is the default)
 
 PAGE VIEW (off by default; Alt-P switches between the continuous view and
   pages that fill the window; more in Options › View › Page view, or /pages)
@@ -76,7 +76,7 @@ COMMAND LINE (^L)  — Tab completes commands and paths, ↑↓ history
   /goto <line[:col]>  (+N / -N relative)   bare numbers jump, bare text finds
   /lang <name>   /tabsize <n>  /tabs  /spaces  /eol lf|crlf|cr
   /encoding utf-8|utf-8-bom|utf-16le|utf-16be|latin1
-  /theme [crimson|midnight|matrix|amber|ocean|frost|solar|irssi|weechat|
+  /theme [entropy|midnight|matrix|amber|ocean|frost|solar|irssi|weechat|
           classic|paper]   /win <n|name>  /next  /prev
   /tag <name> [attrs]  wrap selection in an HTML tag
   /upper /lower /title /sort [desc] /uniq /trim /comment /bold /italic
@@ -123,7 +123,7 @@ Press any other key to close.";
 
 fn popup_block<'a>(t: &Theme, title: &str) -> Block<'a> {
     Block::bordered()
-        .border_type(BorderType::Rounded)
+        .border_type(BorderType::Plain)
         .border_style(t.popup_border)
         .title(Line::from(Span::styled(format!(" {title} "), t.popup_title)))
         .style(t.popup)
@@ -184,7 +184,7 @@ pub fn render(f: &mut Frame, app: &mut App, area: Rect) {
             let y = if c.y + 1 + h <= area.bottom() { c.y + 1 } else { c.y.saturating_sub(h).max(area.y) };
             let rect = Rect::new(x, y, w, h);
             f.render_widget(Clear, rect);
-            let block = Block::bordered().border_type(BorderType::Rounded).border_style(t.popup_border).style(t.popup);
+            let block = Block::bordered().border_type(BorderType::Plain).border_style(t.popup_border).style(t.popup);
             let inner = block.inner(rect);
             f.render_widget(block, rect);
             let iw = inner.width as usize;

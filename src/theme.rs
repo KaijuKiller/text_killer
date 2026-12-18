@@ -97,51 +97,82 @@ const fn syntax_table(
     ]
 }
 
-/// Crimson: black and red, the default text_killer look.
-pub static CRIMSON: Theme = Theme {
-    id: "crimson",
-    name: "Crimson",
-    blurb: "red & black (default)",
-    bg: Color::Black,
-    fg: Color::Indexed(252),
-    bar: Style::new().fg(Color::White).bg(Color::Indexed(88)),
-    bar_bracket: Style::new().fg(Color::Indexed(210)).bg(Color::Indexed(88)).add_modifier(Modifier::BOLD),
-    bar_accent: Style::new().fg(Color::White).bg(Color::Indexed(88)).add_modifier(Modifier::BOLD),
-    sidebar: Style::new().fg(Color::Indexed(250)),
-    sidebar_active: Style::new().fg(Color::White).bg(Color::Indexed(124)).add_modifier(Modifier::BOLD),
-    sidebar_focus: Style::new().fg(Color::Black).bg(Color::Indexed(196)).add_modifier(Modifier::BOLD),
-    sidebar_dirty: Style::new().fg(Color::Indexed(196)).add_modifier(Modifier::BOLD),
-    sidebar_num: Style::new().fg(Color::Indexed(124)),
-    border: Style::new().fg(Color::Indexed(124)),
-    gutter: Style::new().fg(Color::Indexed(238)),
-    gutter_current: Style::new().fg(Color::Indexed(196)).add_modifier(Modifier::BOLD),
-    current_line_bg: Color::Indexed(233),
-    selection_bg: Color::Indexed(52),
-    search_bg: Color::Indexed(88),
-    bracket_match: Style::new().fg(Color::Black).bg(Color::Indexed(196)),
-    whitespace: Style::new().fg(Color::Indexed(236)),
-    prompt: Style::new().fg(Color::Indexed(196)).add_modifier(Modifier::BOLD),
-    info: Style::new().fg(Color::Indexed(203)),
-    warn: Style::new().fg(Color::Indexed(209)),
-    error: Style::new().fg(Color::Indexed(196)).add_modifier(Modifier::BOLD),
-    popup: Style::new().fg(Color::Indexed(252)).bg(Color::Indexed(232)),
-    popup_border: Style::new().fg(Color::Indexed(160)).bg(Color::Indexed(232)),
-    popup_title: Style::new().fg(Color::Indexed(196)).bg(Color::Indexed(232)).add_modifier(Modifier::BOLD),
-    popup_selected: Style::new().fg(Color::White).bg(Color::Indexed(124)).add_modifier(Modifier::BOLD),
-    popup_dim: Style::new().fg(Color::Indexed(242)).bg(Color::Indexed(232)),
-    syntax: syntax_table(
-        Color::Indexed(252), // normal: light grey
-        Color::Indexed(196), // keyword: bright red
-        Color::Indexed(203), // type: salmon red
-        Color::Indexed(167), // builtin: muted red
-        Color::Indexed(209), // constant: orange-red
-        Color::Indexed(217), // string: pale rose
-        Color::Indexed(210), // number: light coral
-        Color::Indexed(240), // comment: dark grey
-        Color::White,        // function: white
-        Color::Indexed(160), // tag: deep red
-        Color::Indexed(174), // attribute: dusty pink
-    ),
+/// A truecolor value written as 0xRRGGBB.
+const fn rgb(hex: u32) -> Color {
+    Color::Rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
+}
+
+/// The Entropy_OS palette (calm), by role: the roles text_killer uses. See
+/// the Entropy_OS style guide, F1; text_killer's mapping is its section A3.
+pub mod entropy {
+    use super::{rgb, Color};
+    pub const BG: Color = rgb(0x0b0a0a);
+    pub const SURFACE: Color = rgb(0x110e0f);
+    pub const RAISED: Color = rgb(0x1c1819);
+    pub const BORDER: Color = rgb(0x8a1420);
+    pub const FG: Color = rgb(0xd8d0d0);
+    pub const DIM: Color = rgb(0xaa9fa1);
+    pub const MUTED: Color = rgb(0x857b7d);
+    pub const ACCENT: Color = rgb(0xd41f2f);
+    pub const BRIGHT: Color = rgb(0xff3d4f);
+    pub const MID: Color = rgb(0x8a1420);
+    pub const BAR: Color = rgb(0x3b0a10);
+    pub const SELECT: Color = rgb(0x3b0a10);
+    pub const WARN: Color = rgb(0xd9a441);
+    pub const ERROR: Color = rgb(0xd27891);
+    pub const INFO: Color = rgb(0x8a9bb3);
+    pub const WHITE: Color = rgb(0xffffff);
+}
+
+/// Entropy: the Entropy_OS red and black, the default text_killer look.
+/// (Called Crimson up to 1.4.1, which is still accepted as its name.)
+pub static ENTROPY: Theme = {
+    use entropy as e;
+    Theme {
+        id: "entropy",
+        name: "Entropy",
+        blurb: "red & black (default)",
+        bg: e::BG,
+        fg: e::FG,
+        bar: Style::new().fg(e::WHITE).bg(e::BAR),
+        bar_bracket: Style::new().fg(e::MID).bg(e::BAR).add_modifier(Modifier::BOLD),
+        bar_accent: Style::new().fg(e::WHITE).bg(e::BAR).add_modifier(Modifier::BOLD),
+        sidebar: Style::new().fg(e::DIM),
+        sidebar_active: Style::new().fg(e::WHITE).bg(e::ACCENT).add_modifier(Modifier::BOLD),
+        sidebar_focus: Style::new().fg(e::BG).bg(e::BRIGHT).add_modifier(Modifier::BOLD),
+        sidebar_dirty: Style::new().fg(e::BRIGHT).add_modifier(Modifier::BOLD),
+        sidebar_num: Style::new().fg(e::MID),
+        border: Style::new().fg(e::BORDER),
+        gutter: Style::new().fg(e::MUTED),
+        gutter_current: Style::new().fg(e::BRIGHT).add_modifier(Modifier::BOLD),
+        current_line_bg: e::SURFACE,
+        selection_bg: e::SELECT,
+        search_bg: e::MID,
+        bracket_match: Style::new().fg(e::BG).bg(e::BRIGHT),
+        whitespace: Style::new().fg(e::RAISED),
+        prompt: Style::new().fg(e::ACCENT).add_modifier(Modifier::BOLD),
+        info: Style::new().fg(e::INFO),
+        warn: Style::new().fg(e::WARN),
+        error: Style::new().fg(e::ERROR).add_modifier(Modifier::BOLD),
+        popup: Style::new().fg(e::FG).bg(e::SURFACE),
+        popup_border: Style::new().fg(e::ACCENT).bg(e::SURFACE),
+        popup_title: Style::new().fg(e::ACCENT).bg(e::SURFACE).add_modifier(Modifier::BOLD),
+        popup_selected: Style::new().fg(e::WHITE).bg(e::ACCENT).add_modifier(Modifier::BOLD),
+        popup_dim: Style::new().fg(e::DIM).bg(e::SURFACE),
+        syntax: syntax_table(
+            e::FG,          // normal
+            e::BRIGHT,      // keyword
+            rgb(0xe8828c),  // type: light red
+            rgb(0xc9868d),  // builtin: dusty red
+            e::WARN,        // constant: soft amber
+            rgb(0xd8a7ab),  // string: pale rose
+            rgb(0xe8828c),  // number: light red
+            e::MUTED,       // comment
+            rgb(0xf2eaea),  // function: near white
+            e::ACCENT,      // tag and heading
+            rgb(0xc48a90),  // attribute
+        ),
+    }
 };
 
 /// irssi-like: blue status bars on the terminal's own background.
@@ -510,13 +541,20 @@ pub static PAPER: Theme = build(Palette {
 });
 
 /// All themes in menu order. The first is the default.
-pub static THEMES: &[&Theme] = &[&CRIMSON, &MIDNIGHT, &MATRIX, &AMBER, &OCEAN, &FROST, &SOLAR, &IRSSI, &WEECHAT, &MIRC, &PAPER];
+pub static THEMES: &[&Theme] = &[&ENTROPY, &MIDNIGHT, &MATRIX, &AMBER, &OCEAN, &FROST, &SOLAR, &IRSSI, &WEECHAT, &MIRC, &PAPER];
 
 /// Finds a theme by id or display name (case-insensitive).
 pub fn find(name: &str) -> Option<usize> {
     let n = name.trim();
-    // "Classic" was called "mIRC" up to release 1.3.1; keep old settings working.
-    let n = if n.eq_ignore_ascii_case("mirc") { "classic" } else { n };
+    // Old names, so saved settings keep working: "Classic" was "mIRC" up to
+    // 1.3.1, and "Entropy" was "Crimson" up to 1.4.1.
+    let n = if n.eq_ignore_ascii_case("mirc") {
+        "classic"
+    } else if n.eq_ignore_ascii_case("crimson") {
+        "entropy"
+    } else {
+        n
+    };
     THEMES.iter().position(|t| t.id.eq_ignore_ascii_case(n) || t.name.eq_ignore_ascii_case(n))
 }
 
@@ -525,9 +563,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_is_crimson_and_ids_unique() {
-        assert_eq!(THEMES[0].name, "Crimson");
-        assert_eq!(find("CRIMSON"), Some(0));
+    fn default_is_entropy_and_ids_unique() {
+        assert_eq!(THEMES[0].name, "Entropy");
+        assert_eq!(find("entropy"), Some(0));
+        assert_eq!(find("CRIMSON"), Some(0), "the old name still works");
+        assert_eq!(THEMES[0].bg, Color::Rgb(0x0b, 0x0a, 0x0a), "explicit Entropy bg, not the terminal's black");
         assert_eq!(find("Frost"), Some(5));
         assert_eq!(find("mirc"), find("classic"));
         assert!(find("classic").is_some());

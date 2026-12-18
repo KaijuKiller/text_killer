@@ -14,6 +14,7 @@ Source2:        text_killer.desktop
 Source3:        MANUAL.txt
 Source4:        LICENSE
 Source5:        THIRD-PARTY-LICENSES.txt
+Source6:        text_killer.svg
 # Helpers for copy and paste with other programs (optional).
 Recommends:     (wl-clipboard or xclip or xsel)
 
@@ -31,6 +32,7 @@ languages, opens office documents and e-books (.odt, .docx, .xlsx, .pptx,
 install -Dm755 %{SOURCE0} %{buildroot}%{_bindir}/text_killer
 install -Dm644 %{SOURCE1} %{buildroot}%{_mandir}/man1/text_killer.1
 install -Dm644 %{SOURCE2} %{buildroot}%{_datadir}/applications/text_killer.desktop
+install -Dm644 %{SOURCE6} %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/text_killer.svg
 install -Dm644 %{SOURCE3} %{buildroot}%{_docdir}/%{name}/MANUAL.txt
 install -Dm644 %{SOURCE4} %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
 install -Dm644 %{SOURCE5} %{buildroot}%{_datadir}/licenses/%{name}/THIRD-PARTY-LICENSES.txt
@@ -43,11 +45,19 @@ tk_stale_copy_check
 %{_bindir}/text_killer
 %{_mandir}/man1/text_killer.1*
 %{_datadir}/applications/text_killer.desktop
+%{_datadir}/icons/hicolor/scalable/apps/text_killer.svg
 %{_docdir}/%{name}/MANUAL.txt
 %license %{_datadir}/licenses/%{name}/LICENSE
 %license %{_datadir}/licenses/%{name}/THIRD-PARTY-LICENSES.txt
 
 %changelog
+* Fri Dec 18 2026 kaiju_killer <text_killer@localhost> - 1.4.2-1
+- Entropy_OS look: the default theme uses the Entropy palette in
+  truecolor (256-colour fallback), square corners, and a new app icon
+- Paste text copied in other programs (wl-clipboard, xclip or xsel on
+  Linux; built in on macOS and Windows)
+- Collapsible sidebar sections; Nix flake and NixOS module
+
 * Sun Nov 29 2026 kaiju_killer <text_killer@localhost> - 1.4.1-1
 - Notes get their own sidebar section below the open documents; Alt+N
   jumps to it and back; folders start collapsed

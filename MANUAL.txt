@@ -1,6 +1,6 @@
 ==============================================================================
                               TEXT_KILLER MANUAL
-                                 Version 1.4.1
+                                 Version 1.4.2
           A terminal text editor with an IRC-inspired interface
               Created by kaiju_killer, written by Claude (Anthropic)
 ==============================================================================
@@ -69,9 +69,9 @@ Main features:
   * Reads and writes UTF-8, UTF-8 with BOM, UTF-16 LE/BE and Latin-1, and
     preserves LF, CRLF or CR line endings.
   * Binary files open safely as a read-only hex dump.
-  * Mouse support, a system-clipboard bridge (OSC 52) and eleven colour
-    themes chosen from the options menu, with the black-and-red "Crimson"
-    theme as the default.
+  * Mouse support, copy and paste with other programs, and eleven colour
+    themes chosen from the options menu, with the red-and-black "Entropy"
+    theme (the Entropy_OS palette) as the default.
   * The layout adjusts automatically when the terminal is resized.
 
 CREDITS
@@ -156,12 +156,30 @@ ARCH LINUX (and derivatives)
   linux .tar.gz in one folder and run  makepkg -si
   Uninstall:  sudo pacman -R text_killer-bin
 
+NIXOS (AND NIX ON ANY LINUX OR APPLE SILICON MAC)
+  text_killer is a Nix flake. Try it without installing:
+        nix run github:KaijuKiller/text_killer
+  Install it for your user:
+        nix profile install github:KaijuKiller/text_killer
+  Or add it to a NixOS system, in flake.nix:
+        inputs.text_killer.url = "github:KaijuKiller/text_killer";
+  and in the system's modules:
+        imports = [ inputs.text_killer.nixosModules.default ];
+        programs.text_killer.enable = true;
+  The module also installs wl-clipboard and xclip for copy and paste with
+  other programs; set programs.text_killer.clipboard = false to skip them.
+  There is also an overlay (text_killer.overlays.default, giving
+  pkgs.text_killer). Nix builds it from source with the nixpkgs Rust
+  compiler. The prebuilt Linux programs also run on NixOS as they are:
+  unpack the .tar.gz and run ./install.sh --user.
+
 ANY OTHER LINUX
         tar -xzf text_killer-<version>-linux-x86_64.tar.gz
         cd text_killer-<version>-linux-x86_64
         ./install.sh            (system-wide into /usr/local, uses sudo)
         ./install.sh --user     (just for you, into ~/.local)
   Uninstall: ./install.sh --uninstall   (add --user if installed that way)
+  install.sh also installs the menu entry and its icon.
 
 All installers include the manual page, so "man text_killer" works on
 Linux and macOS, and MANUAL.txt is installed in the documentation folder
@@ -985,7 +1003,7 @@ COMMAND REFERENCE
     /encoding <name>      utf-8, utf-8-bom, utf-16le (or utf-16), utf-16be,
                           latin1 (or iso-8859-1). Alias: /enc
     /eol <style>          lf (unix), crlf (dos, windows), cr (mac)
-    /theme [name]         crimson, midnight, matrix, amber, ocean, frost,
+    /theme [name]         entropy, midnight, matrix, amber, ocean, frost,
                           solar, irssi, weechat, classic or paper (display
                           names work too); without a name, the next theme
 
@@ -1276,9 +1294,12 @@ THEMES
   The active theme is marked "●". F8 cycles to the next theme, and
   /theme <name> picks one by name.
 
-  Crimson   (default) Solid black background, dark-red title and status
-            bars, red borders and highlights, and syntax colours in shades of
-            red, coral, rose and grey, with white function names.
+  Entropy   (default) The Entropy_OS palette: a near-black background
+            (#0b0a0a), dark maroon title and status bars, red borders and
+            highlights, soft status colours (pink errors, so red stays the
+            accent), and syntax colours in shades of red, rose and grey with
+            near-white function names. Called "Crimson" up to 1.4.1; the old
+            name still works with /theme and in saved settings.
   Midnight  Violet and pink accents on a deep navy background.
   Matrix    Green-phosphor terminal: shades of green on black.
   Amber     Retro amber monitor: yellows and oranges on near-black.
@@ -1292,9 +1313,11 @@ THEMES
             name still works with /theme and in saved settings.)
   Paper     A light theme: black ink on white with red accents.
 
-  Most themes use 256-colour codes. Frost and Solar use 24-bit ("true
-  colour") RGB values; terminals without true-colour support show the
-  nearest colours they can, which may look different.
+  Entropy, Frost and Solar use 24-bit ("true colour") values; the others
+  use 256-colour codes. On terminals that don't announce true colour (with
+  COLORTERM=truecolor or 24bit, as most modern ones do), text_killer swaps
+  each 24-bit colour for the nearest of the 256 standard colours itself, so
+  the themes keep their look. Menus and dialogs have square corners.
 
 PAGE VIEW
   Page view shows documents as pages, like a word processor's side-by-side
@@ -1422,7 +1445,7 @@ OTHER VISUAL AIDS
     and are handled correctly for cursor movement and clicking.
 
 Unless remembered (see SAVED SETTINGS above), each start uses the defaults:
-Crimson theme, page view off (Letter pages at actual size when turned on),
+Entropy theme, page view off (Letter pages at actual size when turned on),
 wrap off, line numbers on,
 sidebar on, whitespace off, mouse on, OSC 52 on.
 

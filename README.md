@@ -1,11 +1,13 @@
 # text_killer
 
+<img src="packaging/icons/text_killer-256.png" alt="" width="96" align="right">
+
 A terminal text editor with an IRC-client look, built on `ratatui`. Its
 only other direct dependency is `unicode-width`, which `ratatui` already
 uses. Document conversion (ZIP, DEFLATE, XML, RTF) is implemented in the
 project itself.
 
-![Two Letter pages side by side in the Crimson theme](docs/screenshots/pages-wide.png)
+![Two Letter pages side by side](docs/screenshots/pages-wide.png)
 
 ## Install
 
@@ -16,6 +18,22 @@ it. On Arch Linux:
 
 ```
 sudo pacman -U text_killer-bin-<version>-1-x86_64.pkg.tar.zst
+```
+
+On NixOS, or anywhere with Nix (a flake with a package, an overlay and a
+NixOS module):
+
+```
+nix run github:KaijuKiller/text_killer
+nix profile install github:KaijuKiller/text_killer
+```
+
+```nix
+# flake.nix
+inputs.text_killer.url = "github:KaijuKiller/text_killer";
+# in the system's modules
+imports = [ inputs.text_killer.nixosModules.default ];
+programs.text_killer.enable = true;
 ```
 
 The packages are built by `packaging/build_packages.py`
@@ -40,7 +58,7 @@ cargo build --release
 * Copy and paste with other programs through the system clipboard (on Linux with `wl-clipboard` or `xclip`).
 * Left sidebar lists open documents like an IRC client's channel list (F6 to focus, Alt-1..9 to jump).
 * Options menu (F2 / Ctrl-P) for File, Edit, Format, Lines, View (Theme, Page view, Page size), Document, Notes and Settings.
-* 11 colour themes: **Crimson** (red & black, the default), Midnight, Matrix, Amber, Ocean, Frost, Solar, Irssi, WeeChat, Classic and Paper.
+* 11 colour themes: **Entropy** (the Entropy_OS red & black, the default), Midnight, Matrix, Amber, Ocean, Frost, Solar, Irssi, WeeChat, Classic and Paper. Truecolor, with an automatic 256-colour fallback.
 * File browser for opening and saving (Ctrl-O, F12).
 * IRC-style command line (Ctrl-L), e.g. `/open`, `/saveas`, `/find`, `/replace`, `/goto`, `/pages`, `/theme`.
 * Syntax highlighting for 93 languages and file types.

@@ -189,6 +189,7 @@ def build_portable(work: Path):
         copy(ROOT / NOTICES, d / NOTICES)
         write(d / "text_killer.1", sub((PKG / "text_killer.1").read_text()))
         copy(PKG / "text_killer.desktop", d / "text_killer.desktop")
+        copy(PKG / "icons/text_killer.svg", d / "text_killer.svg")
         copy(PKG / "linux/install.sh", d / "install.sh", 0o755)
         write(d / "INSTALL.txt", sub(INSTALL_LINUX).replace("@ARCH@", arch))
         tar_gz(d, OUT / f"{d.name}.tar.gz")
@@ -224,6 +225,7 @@ def build_deb(work: Path):
         (root / "usr/share/man/man1").mkdir(parents=True, exist_ok=True)
         (root / "usr/share/man/man1/text_killer.1.gz").write_bytes(gzip.compress(man, mtime=0))
         copy(PKG / "text_killer.desktop", root / "usr/share/applications/text_killer.desktop")
+        copy(PKG / "icons/text_killer.svg", root / "usr/share/icons/hicolor/scalable/apps/text_killer.svg")
         docdir = root / "usr/share/doc/text-killer"
         copy(ROOT / "MANUAL.txt", docdir / "MANUAL.txt")
         copy(ROOT / NOTICES, docdir / NOTICES)
@@ -263,6 +265,7 @@ def build_rpm(work: Path):
         copy(BINARIES[label], src / "text_killer", 0o755)
         write(src / "text_killer.1", sub((PKG / "text_killer.1").read_text()))
         copy(PKG / "text_killer.desktop", src / "text_killer.desktop")
+        copy(PKG / "icons/text_killer.svg", src / "text_killer.svg")
         copy(ROOT / "MANUAL.txt", src / "MANUAL.txt")
         copy(ROOT / "LICENSE", src / "LICENSE")
         copy(ROOT / NOTICES, src / NOTICES)
@@ -331,6 +334,7 @@ def build_windows_installer(work: Path):
     write(d / "MANUAL.txt", (ROOT / "MANUAL.txt").read_text().replace("\n", "\r\n"))
     write(d / "LICENSE.txt", (ROOT / "LICENSE").read_text().replace("\n", "\r\n"))
     write(d / NOTICES, (ROOT / NOTICES).read_text().replace("\n", "\r\n"))
+    copy(PKG / "icons/text_killer.ico", d / "text_killer.ico")
     # Built in the work folder and shipped only zipped: browsers and mail
     # filters often block direct .exe downloads.
     out = work / f"text_killer-{VERSION}-windows-x86_64-setup.exe"

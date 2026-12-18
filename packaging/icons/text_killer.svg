@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- text_killer: Entropy_OS icon (style guide OS10). 256-unit grid, square tile
+       in Entropy Bright bg; page outline in accent; text lines in bright; the
+       cursor is the one fg detail. -->
+  <rect width="256" height="256" fill="#080404"/>
+  <path d="M55 31h106l40 40v154h-146z" fill="#080404" stroke="#e11622" stroke-width="14" stroke-linejoin="miter"/>
+  <path d="M161 31v40h40" fill="none" stroke="#e11622" stroke-width="14" stroke-linejoin="miter"/>
+  <rect x="80" y="94" width="96" height="16" fill="#ff4e4e"/>
+  <rect x="80" y="126" width="70" height="16" fill="#ff4e4e"/>
+  <rect x="80" y="158" width="96" height="16" fill="#ff4e4e"/>
+  <rect x="80" y="190" width="44" height="16" fill="#ff4e4e"/>
+  <rect x="134" y="184" width="14" height="28" fill="#ece2e2"/>
+</svg>

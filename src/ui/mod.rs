@@ -8,6 +8,7 @@ mod popups;
 mod sidebar;
 
 use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::Color;
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph};
 use ratatui::Frame;
@@ -158,6 +159,58 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     bars::status(f, app, status);
     bars::input(f, app, input);
     popups::render(f, app, area);
+    if !truecolor() {
+        downgrade_colors(f.buffer_mut());
+    }
+}
+
+/// Whether the terminal shows 24-bit colour. Terminals that do say so in
+/// COLORTERM (truecolor / 24bit); Windows Terminal sets WT_SESSION instead.
+pub fn truecolor() -> bool {
+    static TRUE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *TRUE.get_or_init(|| {
+        let env = |k: &str| std::env::var(k).unwrap_or_default().to_ascii_lowercase();
+        matches!(env("COLORTERM").as_str(), "truecolor" | "24bit")
+            || env("TERM").contains("direct")
+            || std::env::var_os("WT_SESSION").is_some()
+    })
+}
+
+/// Replaces truecolor values with the nearest of the 256 standard colours,
+/// for terminals without 24-bit colour (style guide A3: truecolor with an
+/// indexed fallback).
+fn downgrade_colors(buf: &mut ratatui::buffer::Buffer) {
+    for cell in &mut buf.content {
+        if let Color::Rgb(r, g, b) = cell.fg {
+            cell.fg = Color::Indexed(nearest_256(r, g, b));
+        }
+        if let Color::Rgb(r, g, b) = cell.bg {
+            cell.bg = Color::Indexed(nearest_256(r, g, b));
+        }
+    }
+}
+
+/// The closest colour in the xterm 256-colour cube (16-231) or, for
+/// near-greys, the grey ramp (232-255).
+pub fn nearest_256(r: u8, g: u8, b: u8) -> u8 {
+    const LEVELS: [i32; 6] = [0, 95, 135, 175, 215, 255];
+    let near = |v: u8| (0..6).min_by_key(|&i| (LEVELS[i] - i32::from(v)).abs()).unwrap_or(0);
+    let (ri, gi, bi) = (near(r), near(g), near(b));
+    let cube = (LEVELS[ri], LEVELS[gi], LEVELS[bi]);
+    let avg = (i32::from(r) + i32::from(g) + i32::from(b)) / 3;
+    let gi_ramp = ((avg - 8 + 5) / 10).clamp(0, 23);
+    let grey = 8 + gi_ramp * 10;
+    let dist = |(cr, cg, cb): (i32, i32, i32)| {
+        (cr - i32::from(r)).pow(2) + (cg - i32::from(g)).pow(2) + (cb - i32::from(b)).pow(2)
+    };
+    // Only near-greys may become greys: a dark red is closer to a dark grey
+    // than to any cube colour, but should stay red.
+    let spread = i32::from(r.max(g).max(b)) - i32::from(r.min(g).min(b));
+    if spread <= 24 && dist((grey, grey, grey)) < dist(cube) {
+        232 + gi_ramp as u8
+    } else {
+        16 + 36 * ri as u8 + 6 * gi as u8 + bi as u8
+    }
 }
 
 #[cfg(test)]
@@ -173,6 +226,22 @@ mod tests {
         assert_eq!(char_col_at_display("\tx", 2, 4), 0);
         assert_eq!(char_col_at_display("\tx", 4, 4), 1);
         assert_eq!(char_col_at_display("abc", 99, 4), 3);
+    }
+
+    #[test]
+    fn colour_fallback() {
+        assert_eq!(nearest_256(0, 0, 0), 16);
+        assert_eq!(nearest_256(255, 255, 255), 231);
+        assert_eq!(nearest_256(0xd4, 0x1f, 0x2f), 160, "Entropy accent -> red 160");
+        assert_eq!(nearest_256(0x0b, 0x0a, 0x0a), 232, "Entropy bg -> near-black grey");
+        assert_eq!(nearest_256(0x3b, 0x0a, 0x10), 52, "Entropy bar -> dark red 52");
+        assert_eq!(nearest_256(0xd8, 0xd0, 0xd0), 252);
+        let mut buf = ratatui::buffer::Buffer::empty(Rect::new(0, 0, 1, 1));
+        buf.content[0].fg = Color::Rgb(0xff, 0x3d, 0x4f);
+        buf.content[0].bg = Color::Indexed(7);
+        downgrade_colors(&mut buf);
+        assert!(matches!(buf.content[0].fg, Color::Indexed(_)));
+        assert_eq!(buf.content[0].bg, Color::Indexed(7), "already indexed colours are kept");
     }
 
     #[test]

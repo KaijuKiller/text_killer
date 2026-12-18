@@ -36,6 +36,10 @@ VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "MIT License"
 
+; The text_killer icon (Entropy_OS style) on the installer, uninstaller and shortcuts.
+!define MUI_ICON "${SRCDIR}\text_killer.ico"
+!define MUI_UNICON "${SRCDIR}\text_killer.ico"
+
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "StrFunc.nsh"
@@ -69,6 +73,7 @@ Section "text_killer" SecMain
   File "${SRCDIR}\MANUAL.txt"
   File "${SRCDIR}\LICENSE.txt"
   File "${SRCDIR}\THIRD-PARTY-LICENSES.txt"
+  File "${SRCDIR}\text_killer.ico"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
   ; --- Add to the user's PATH -------------------------------------------
@@ -102,15 +107,15 @@ Section "text_killer" SecMain
 
   ; --- Shortcuts ---------------------------------------------------------
   CreateDirectory "$SMPROGRAMS\${APP}"
-  CreateShortCut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\text_killer.exe"
+  CreateShortCut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\text_killer.exe" "" "$INSTDIR\text_killer.ico"
   CreateShortCut "$SMPROGRAMS\${APP}\${APP} manual.lnk" "$INSTDIR\MANUAL.txt"
-  CreateShortCut "$SMPROGRAMS\${APP}\Uninstall ${APP}.lnk" "$INSTDIR\uninstall.exe"
+  CreateShortCut "$SMPROGRAMS\${APP}\Uninstall ${APP}.lnk" "$INSTDIR\uninstall.exe" "" "$INSTDIR\text_killer.ico"
 
   ; --- Settings > Apps entry --------------------------------------------
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "${APP}"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "text_killer"
-  WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\text_killer.exe"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\text_killer.ico"
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
@@ -124,6 +129,7 @@ Section "Uninstall"
   Delete "$INSTDIR\MANUAL.txt"
   Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\THIRD-PARTY-LICENSES.txt"
+  Delete "$INSTDIR\text_killer.ico"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 

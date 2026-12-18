@@ -1,8 +1,10 @@
-- **Notes have their own section in the sidebar**, below the open documents, instead of replacing them. Both are always visible, so notes stay separate from your writing:
-  - **Alt+N** jumps to the notes section and back to the text; **F6** jumps to the open documents.
-  - A note you open joins the open documents as an ordinary tab.
-  - Every folder starts collapsed.
-  - Until you open a notebook the section is just a heading, and no folder is created until you use it. It can be hidden in Options › Notes.
-- **Installing warns about older copies installed by hand.** A copy installed earlier with the tarball's `install.sh` (in `/usr/local/bin` or `~/.local/bin`) runs instead of the packaged one, so updates seemed to have no effect. The `.deb`, `.rpm` and Arch packages now name any such copy and the command to remove it; `install.sh` warns the other way round.
-- The Arch package's `PKGBUILD` now comes with a small `text_killer.install` file; keep the two together to build it yourself.
-- The Windows installer now comes only as `…-setup.zip`: unzip it and run the setup program inside.
+- **The Entropy_OS look.** The default theme is now **Entropy**, using the Entropy_OS palette in truecolor: a near-black background, maroon bars, Entropy red for focus and selection, and soft status colours (pink errors, so red stays the accent). Terminals without truecolor automatically get the nearest 256 colours. Menus and dialogs have square corners. The layout is unchanged. "Crimson", the old name, still works in saved settings and with `/theme`.
+- **A new app icon** in the Entropy_OS icon style: a red page with bright-red lines of text and a light cursor. The Linux packages install it to the standard icon folder (with the menu entry), and the Windows installer uses it for its Start-menu shortcuts and the entry in installed apps.
+- **NixOS support.** text_killer is now a Nix flake with a package, an overlay and a NixOS module:
+  - Try it: `nix run github:KaijuKiller/text_killer`; install it: `nix profile install github:KaijuKiller/text_killer`.
+  - On NixOS, add `inputs.text_killer.url = "github:KaijuKiller/text_killer"`, import `inputs.text_killer.nixosModules.default` and set `programs.text_killer.enable = true;` (it also installs wl-clipboard and xclip for copy and paste).
+  - Linux x86_64 and ARM, and Apple Silicon Macs.
+- **Paste from other programs.** Ctrl+V and Paste in the right-click menu now paste text copied in other programs, and copying in text_killer puts the text on your desktop's clipboard.
+  - Linux needs a small clipboard helper: **`wl-clipboard`** on Wayland (the default on KDE Plasma and GNOME) or **`xclip`** on X11, e.g. `sudo pacman -S wl-clipboard` or `sudo apt install wl-clipboard`. The packages recommend them; without one, Ctrl+V says what to install.
+  - macOS and Windows need nothing extra. Your terminal's own paste (often Ctrl+Shift+V) still works everywhere.
+- **Collapsible sidebar sections.** Click the *windows* or *notes* heading, or press `c` in that section, to fold it to one line (`▸ windows (3)`); the other section takes the room. F6 and Alt+N reopen the section they jump to.

@@ -288,7 +288,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_are_crimson_and_continuous_view() {
+    fn defaults_are_entropy_and_continuous_view() {
         let s = Settings::default();
         assert_eq!(s.theme, 0);
         assert_eq!(s.page_mode, PageMode::Off);
